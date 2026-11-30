@@ -28,7 +28,7 @@ class SailChooser(tk.Toplevel):
             anchor="w")
         width = max(len(entry) for entry, _ in choices) + 2
         self.listbox = tk.Listbox(frame, height=len(choices), width=60, activestyle="none",
-                                  exportselection=False, font=("TkFixedFont", 10))
+                                  exportselection=False, font="TkFixedFont")
         for entry, description in choices:
             self.listbox.insert(tk.END, f"{entry or '(no tag)':<{width}}{description}")
         self.listbox.pack(fill="both", expand=True, pady=8)

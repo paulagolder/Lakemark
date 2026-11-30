@@ -38,7 +38,7 @@ class HelpWindow(tk.Toplevel):
         scrollbar.pack(side="right", fill="y")
         view.pack(side="left", fill="both", expand=True)
         view.tag_configure("heading", font=("TkDefaultFont", 13, "bold"), spacing1=10)
-        view.tag_configure("code", font=("TkFixedFont", 10), lmargin1=24, lmargin2=24)
+        view.tag_configure("code", font="TkFixedFont", lmargin1=24, lmargin2=24)
         view.tag_configure("item", lmargin1=8, lmargin2=20)
         for line in help_text().splitlines():
             if line.startswith("# "):

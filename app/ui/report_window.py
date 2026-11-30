@@ -13,7 +13,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from ..model.competition import safe_file_name
 
-FONT = ("TkFixedFont", 10)
+FONT = "TkFixedFont"                 # the named font; ("TkFixedFont", 10) is not monospace
 
 
 class ReportWindow(tk.Toplevel):
