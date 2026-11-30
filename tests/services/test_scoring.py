@@ -121,6 +121,16 @@ class CompetitionResultsTests(unittest.TestCase):
                          [("12", 3, 2), ("07", 2, 3)])               # 3 sailed once: left out
         self.assertEqual(results.left_out, 1)
 
+    def test_another_race_count_in_place_of_the_competitions(self):
+        day1 = day("Race day 1", ["A", "B", "C"], [["12", "7", "12"], ["7", "12", ""], ["3", "", ""]])
+        resolver = SailResolver(MEMBERS, [BoatClass("df95", "DF95")])
+        results = final_results(scoring.competition_results(competition(day1, race_count=2),
+                                                            resolver, race_count=3))
+        self.assertEqual(results.race_count, 3)
+        self.assertEqual([(r.sail_number, r.races, r.points) for r in results.competitors],
+                         [("12", 3, 4)])                             # all 3 count; 07 left out
+        self.assertEqual(results.left_out, 2)
+
     def test_a_sailors_boats_are_alternatives(self):
         paul = [Sailor("  440", "DF95", "Paul", "Grundy"),
                 Sailor("   23", "DF95", "Paul", " grundy ")]   # name matched loosely

@@ -28,9 +28,12 @@ from ..model.sail_number import sail_key, sort_key
 CLASS_SEPARATOR = " / "        # a sailor who sailed in several classes: 'DF65 / Victoria'
 
 
-def competition_results(competition: Competition, resolver: SailResolver | None = None) -> Results:
+def competition_results(competition: Competition, resolver: SailResolver | None = None,
+                        race_count: int | None = None) -> Results:
     """Every competitor in every race day so far, fewest points first (then by class and sail
-    number). Without a resolver (no club sailors), each sail number is a competitor."""
+    number). Without a resolver (no club sailors), each sail number is a competitor. race_count:
+    how many races count, in place of the competition's own (to try another number)."""
+    race_count = race_count or competition.race_count
     days = competition.race_days
     found: dict[tuple[str, str], CompetitorResult] = {}
     for d, day in enumerate(days):
@@ -57,10 +60,10 @@ def competition_results(competition: Competition, resolver: SailResolver | None 
                 result.day_races[d] += 1
                 result.race_points.append(points)
     for result in found.values():
-        result.points = sum(sorted(result.race_points)[:competition.race_count])
+        result.points = sum(sorted(result.race_points)[:race_count])
     competitors = sorted(found.values(), key=lambda r: (r.points, class_key(r.boat_class),
                                                         sort_key(r.sail_number)))
-    return Results([day.label for day in days], competition.race_count, competitors,
+    return Results([day.label for day in days], race_count, competitors,
                    day_dates=[day.date for day in days])
 
 

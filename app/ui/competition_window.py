@@ -5,8 +5,9 @@
 Pick a race day from the list, and enter or edit its results; clicking the selected race day
 again unselects it, leaving none selected. Every change is saved to the competition file as
 soon as the race day window is saved. The Results button offers the
-current results (every boat, by average points per race) and the final results (only boats
+current results (every boat, by average points per race), the final results (only boats
 that have sailed the competition's races counted, by points; needs races counted to be set),
+the final results for another number of races (asked for; to see how they would look),
 and exports either as an abridged web page: the totals only, without the race days.
 Report gives a short text summary of the competition.
 """
@@ -16,7 +17,7 @@ from __future__ import annotations
 import datetime
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import Callable
 
 from ..model.club import Club
@@ -78,6 +79,7 @@ class CompetitionWindow(tk.Toplevel):
         self.results_menu.add_command(label="Current results (average points per race)",
                                       command=lambda: self.show_results(final=False))
         self.results_menu.add_command(label="Final results", command=lambda: self.show_results(final=True))
+        self.results_menu.add_command(label="Final results (n races)...", command=self.show_results_for)
         self.results_menu.add_separator()
         self.results_menu.add_command(label="Export abridged current results (HTML, totals only)",
                                       command=lambda: self.export_abridged(final=False))
@@ -195,7 +197,7 @@ class CompetitionWindow(tk.Toplevel):
             1, label=(f"Final results (sailors with {count} races or more)" if count
                       else "Final results (set Races counted with Edit first)"),
             state="normal" if count else "disabled")
-        self.results_menu.entryconfigure(4, state="normal" if count else "disabled")
+        self.results_menu.entryconfigure(5, state="normal" if count else "disabled")
         self._show_day_buttons(selected=index is not None)
         if not session.competition.race_days:
             self.status_var.set("No race days yet. Click New to add one, or Import CSV to add one "
@@ -355,6 +357,19 @@ class CompetitionWindow(tk.Toplevel):
         ResultsWindow(self, results, competition.title, html_folder=self._html_folder(),
                       club_title=self.club.title, logo=self.club.logo)
 
+    def show_results_for(self) -> None:
+        """Ask how many races to count, and open the final results worked out with that number
+        in place of the competition's: only sailors with that many races, by their best that many."""
+        competition = self.session.competition
+        races = simpledialog.askinteger(
+            "Final results", "How many races should count (and qualify)?",
+            initialvalue=competition.race_count or 1, minvalue=1, parent=self)
+        if not races:
+            return
+        results = final_results(self._results(races))
+        ResultsWindow(self, results, competition.title, html_folder=self._html_folder(),
+                      club_title=self.club.title, logo=self.club.logo)
+
     def export_abridged(self, final: bool) -> None:
         """Write the current or final results as a web page with only the totals (no race days),
         and offer to open it."""
@@ -378,12 +393,13 @@ class CompetitionWindow(tk.Toplevel):
         ReportWindow(self, summary_text(summary), competition.title,
                      folder=self._html_folder())
 
-    def _results(self):
+    def _results(self, race_count: int | None = None):
         try:
             members = load_members(self.club.sailors_file)
         except StorageError:
             members = None                 # still work out the results, just without names
-        return competition_results(self.session.competition, self.session.resolver(members))
+        return competition_results(self.session.competition, self.session.resolver(members),
+                                   race_count)
 
     def _html_folder(self):
         """Where this competition's web pages and report go: in the club's output folder."""
