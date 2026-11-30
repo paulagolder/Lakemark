@@ -68,10 +68,11 @@ Club > Boat classes... lists the club's classes. A new club starts with DF65, RG
 
 # Results
 
-In a competition's window, Results offers two tables, one row per sailor (with every sail number they sailed). A finish earns its place in points (1st = 1 point, 2nd = 2 points ...), so fewer is better, and equal scores share a place.
+In a competition's window, Results offers these tables, one row per sailor (with every sail number they sailed). A finish earns its place in points (1st = 1 point, 2nd = 2 points ...), so fewer is better, and equal scores share a place.
 
 - Current results: every sailor, ranked by their average points per race sailed. Useful during the season, when not everyone can make every race day.
 - Final results: only the sailors who have sailed the competition's races counted or more, ranked by the points from their best that many races. Set races counted with Edit... in the competitions list.
+- Final results (n races)...: the same, but for a number of races you type in, to see how the final results would look with another number. The competition's own races counted is not changed.
 
 Click a column heading to sort by it; click it again to reverse.
 

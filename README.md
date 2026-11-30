@@ -129,7 +129,7 @@ on Debian/Ubuntu install `python3-tk`). Nothing else to install.
 
     python main.py                   # opens the default club, in ~/Documents/LakeMark/system
     python main.py --club CwMBC      # opens another club
-    python main.py --version         # LakeMark 1.16 (24 November 2026)
+    python main.py --version         # LakeMark 1.17 (30 November 2026)
     python main.py --data FOLDER     # uses another data folder
 
 ## Entering sail numbers
@@ -163,6 +163,8 @@ many races were sailed. A finish earns its place in points (row 1 = 1st =
 - **Final results**: only the sailors who have sailed the competition's **races counted**
   (`racecount`) or more, ranked by the points from their best that many races. It needs races
   counted to be set (Edit in the competitions list).
+- **Final results (n races)...**: the same, but for a number of races typed in, to see how the
+  final results would look with another number; the competition's races counted is not changed.
 
 Click a column heading to sort by it; click it again to reverse.
 
