@@ -196,7 +196,8 @@ landscape pages (landscape for wide tables) and its tables in order, each with i
 | Leading Sailors | the top sailors on Average Points: how many (3 to begin with) |
 
 Each report is a file in the club's `reports` folder (`RMBC/reports/Weekly_notice.xml`), so it
-goes with the club onto a stick or in a club zip. A table that will not fit on the rest of a page
+goes with the club onto a stick or in a club zip. Saving a report under a new name makes a new
+report; the one it came from is left as it was. A table that will not fit on the rest of a page
 starts a new page (it is not split), and a report of more than one page is said so before it is
 saved. Making the PDF needs fpdf2 (`requirements.txt`).
 

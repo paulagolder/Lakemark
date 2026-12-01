@@ -5,8 +5,9 @@ designer... in a competition's window).
 
 The club's reports are listed on the left; the one picked is shown on the right: its name, the
 title printed on the page, its date, portrait or landscape, and its sections (tables) in order,
-each with its options below the list. Save writes it to its file in the reports folder (storage/report_store.py);
-Make PDF calls on_make with the report as it is shown, saved or not.
+each with its options below the list. Save writes it to its file in the reports folder
+(storage/report_store.py): under a new name, as a new report, leaving the one it came from as
+it was. Make PDF calls on_make with the report as it is shown, saved or not.
 """
 
 from __future__ import annotations
@@ -261,6 +262,8 @@ class ReportDesigner(tk.Toplevel):
         return True
 
     def save(self) -> bool:
+        """Save the report shown. Under a new name it is a new report, and the one it was made
+        from stays as it was saved; only a change of capitals keeps the same report (file)."""
         if self.index is None:
             return False
         try:
@@ -275,13 +278,17 @@ class ReportDesigner(tk.Toplevel):
             messagebox.showerror("Save report", f"There is already a report with that name "
                                  f"({path.name}). Choose another name.", parent=self)
             return False
+        original = self.reports[self.index][1].name if old_path is not None else None
         try:
-            save_report(definition, self.folder, old_path=old_path)
+            save_report(definition, self.folder, old_path=old_path if same_file else None)
         except StorageError as exc:
             messagebox.showerror("Save report", str(exc), parent=self)
             return False
         self._load(select_name=definition.name)
-        self.status_var.set(f"Saved as {path.name}.")
+        if old_path is not None and not same_file:
+            self.status_var.set(f"Saved as a new report, {path.name}; '{original}' is unchanged.")
+        else:
+            self.status_var.set(f"Saved as {path.name}.")
         return True
 
     def make(self) -> None:
