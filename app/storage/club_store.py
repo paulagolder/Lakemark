@@ -16,8 +16,8 @@ RMBC club (since 2.0, straight into its club and competitions folders).
 
 A new installation, a data folder with no settings and no clubs yet, starts with a sample club
 (add_sample_club): LMBC, the LakeMark Model Boat Club, with six DF95 sailors (pirates and
-navigators from history) and a DF95 competition of two race days. It lets someone try the program
-without entering anything, and holds no real sailors' names. An existing data folder never gets it.
+navigators from history), a DF95 competition of two race days, and LakeMark's icon as its logo.
+It lets someone try the program without entering anything, and holds no real sailors' names. An existing data folder never gets it.
 """
 
 from __future__ import annotations

@@ -22,6 +22,7 @@ class SampleClubTests(unittest.TestCase):
         self.assertEqual(load_boat_classes(club.classes_file).names(), ["DF95"])
         members = load_members(club.sailors_file)
         self.assertEqual(len(members), 6)
+        self.assertEqual(club.logo.name, "LMBCLogo.png")            # LakeMark's own icon
 
         [(path, competition, error)] = list_competitions(club.competitions_folder)
         self.assertEqual((competition.name, error, len(competition.race_days)), ("DF95 2026", "", 2))
