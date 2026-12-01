@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Put the portable copy on a USB stick, with the club's data:
+# Put the portable copy on a USB stick, with the clubs' data:
 #
-#     ./make_stick.sh /run/media/$USER/STICK                data from ~/Documents/LakeMark/system
+#     ./make_stick.sh /run/media/$USER/STICK                data from ~/Documents/LakeMark
 #     ./make_stick.sh /run/media/$USER/STICK ~/other-data   data from another folder
 #
 # Puts the quick-start guide, "LakeMark quick-start.pdf" (portable/), at the top of the stick and
@@ -10,19 +10,22 @@
 #     lakemark             the program for Linux
 #     lakemark.exe         the program for Windows
 #     install-windows.bat  installs LakeMark on a Windows computer, in Documents\LakeMark
-#     output/              exported web pages
-#     system/              settings, and a folder for each club (sailors, classes, competitions)
+#     README.txt           how the stick works (and the sign that the data is on the stick)
+#     start-linux.sh       for a Linux computer that will not run programs from a stick
+#     properties.xml       the settings
+#     RMBC/ ...            a folder for each club: club/, competitions/ and output/
 #
 # Builds the program first (./build_linux.sh) if it is missing or older than the code.
 # The Windows program cannot be built on Linux, so it is downloaded from the GitHub release of
 # this version (v1.07 for version 1.07 in app/__init__.py) and kept in dist/ for next time. With
 # no release of this version yet, or no internet, the stick gets the Linux program only.
 #
-# A new stick gets a copy of the data folder's properties.xml (exporting to output/ on the
-# stick) and its club folders (each one holding its <club>Club.xml). A stick that already has
-# data in its system folder only gets the new program, README and launcher: the data on it is
-# left alone, as it may be newer than this computer's. Start the program with the data folder
-# from before version 1.05 once (it moves the files into a club folder) before making a stick.
+# A new stick gets a copy of the data folder's properties.xml and its clubs (club/ and
+# competitions/; not the exports). A stick that already has clubs only gets the new program,
+# README and launcher: the data on it is left alone, as it may be newer than this computer's. A
+# stick from LakeMark 1.x (its data in a system folder) has its data moved to 2.0's layout
+# there and then (lakemark --upgrade), keeping the old as it was (see app/storage/upgrade.py).
+# This computer's data must be in 2.0's layout before it is copied: start LakeMark 2.0 once.
 
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -32,9 +35,8 @@ if [ $# -lt 1 ] || [ $# -gt 2 ]; then
     exit 2
 fi
 stick="${1%/}"
-data="${2:-$HOME/Documents/LakeMark/system}"
-# Before version 1.11 the data folder was ~/.lakemark (the program moves it the first time it runs).
-[ $# -lt 2 ] && [ ! -d "$data" ] && [ -d "$HOME/.lakemark" ] && data="$HOME/.lakemark"
+data="${2:-$HOME/Documents/LakeMark}"
+data="${data%/}"
 portable=dist/LakeMark
 target="$stick/LakeMark"
 
@@ -60,9 +62,13 @@ if [ ! -f "$portable/lakemark" ] ||
 fi
 
 echo "Putting the program on $target ..."
-mkdir -p "$target/output" "$target/system"
-cp "$portable/lakemark" "$portable/install-windows.bat" "$target/"
-cp "$portable/system/README.txt" "$portable/system/start-linux.sh" "$target/system/"
+mkdir -p "$target"
+cp "$portable/lakemark" "$portable/install-windows.bat" "$portable/README.txt" \
+    "$portable/start-linux.sh" "$target/"
+# A stick from 1.x had these in its system folder: take them out, so the old launcher cannot
+# start the new program on the old folder, and a system folder with nothing else in it goes.
+rm -f "$target/system/README.txt" "$target/system/start-linux.sh"
+rmdir "$target/system" 2>/dev/null || true
 cp "portable/LakeMark quick-start.pdf" "$stick/"
 # Sticks made before version 1.15 have the guide under its old name.
 rm -f "$stick/LakeMark quick-start for Brian.pdf"
@@ -91,35 +97,38 @@ and push it), or there is no internet. Run this again once it is."
 The lakemark.exe already on the stick is from an older version."
 fi
 
-# A club folder is one holding its <abbreviation>Club.xml: RMBC/RMBCClub.xml.
+# A club folder is one holding club/<abbreviation>Club.xml: RMBC/club/RMBCClub.xml.
 clubs_in() {
     for folder in "$1"/*/; do
         folder="${folder%/}"
-        [ -f "$folder/$(basename "$folder")Club.xml" ] && basename "$folder"
+        [ -f "$folder/club/$(basename "$folder")Club.xml" ] && basename "$folder"
     done
     return 0
 }
 
-if [ -n "$(clubs_in "$target/system")" ] ||
-   [ -n "$(find "$target/system" -maxdepth 1 \( -name '*.cxml' -o -name 'RMBCSail.xml' \) -print -quit)" ]; then
-    echo "The stick already has data in system/: left as it is (program updated only)."
+if [ -d "$target/system" ]; then
+    echo "The stick has data from LakeMark 1.x: moving it to 2.0's layout ..."
+    if ! "$portable/lakemark" --data "$target" --upgrade; then
+        echo "Not all of the stick's data could be moved (see above). Put that right and run this" >&2
+        echo "again, or start LakeMark from the stick: it finishes the move." >&2
+    fi
+elif [ -n "$(clubs_in "$target")" ]; then
+    echo "The stick already has clubs: left as they are (program updated only)."
 else
-    if [ -z "$(clubs_in "$data")" ] && [ -f "$data/RMBCSail.xml" ]; then
-        echo "$data still has its files from before version 1.05. Start the program once" >&2
-        echo "(it moves them into a club folder), then run this again." >&2
+    if [ -d "$data/system" ]; then
+        echo "$data is still laid out for LakeMark 1.x. Start LakeMark 2.0 once on this" >&2
+        echo "computer (it moves the data to the new layout), then run this again." >&2
         exit 1
     fi
     echo "Copying the data from $data ..."
     copied=""
     for club in $(clubs_in "$data"); do
-        cp -r "$data/$club" "$target/system/"
+        mkdir -p "$target/$club/output"
+        cp -r "$data/$club/club" "$target/$club/"
+        [ -d "$data/$club/competitions" ] && cp -r "$data/$club/competitions" "$target/$club/"
         copied="$copied $club"
     done
-    if [ -f "$data/properties.xml" ]; then
-        # Export onto the stick, not into a folder on whichever computer is running it.
-        sed 's|<output_folder>.*</output_folder>|<output_folder>output</output_folder>|' \
-            "$data/properties.xml" > "$target/system/properties.xml"
-    fi
+    [ -f "$data/properties.xml" ] && cp "$data/properties.xml" "$target/"
     echo "Copied the settings and the clubs:${copied:- none}."
 fi
 
@@ -134,7 +143,7 @@ if "$target/lakemark" --version >/dev/null 2>&1; then
 else
     fstype="$(findmnt -n -o FSTYPE --target "$target" 2>/dev/null || true)"
     echo "Note: this computer will not run programs straight from the stick${fstype:+ ($fstype)}."
-    echo "Start it with:   bash \"$target/system/start-linux.sh\""
+    echo "Start it with:   bash \"$target/start-linux.sh\""
     if [ "$fstype" = vfat ]; then
         echo "Linux only runs .exe, .bat and .com files from FAT32 sticks. A stick formatted"
         echo "exFAT runs it directly, and still works on Windows."

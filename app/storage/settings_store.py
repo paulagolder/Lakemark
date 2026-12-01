@@ -17,12 +17,13 @@ A portable copy (on a USB stick, say) keeps everything together, the program bes
 
     LakeMark/
         lakemark             the program
+        README.txt           how the copy works (portable/README.txt)
         properties.xml       the settings
         RMBC/                a folder for each club
         ...
 
-The program uses its own folder as the data folder when properties.xml is beside it
-(find_data_dir). A copy installed from a stick (install-windows.bat) is the same folder in
+The program uses its own folder as the data folder when its README.txt (or properties.xml) is
+beside it (find_data_dir): a new stick has no settings yet, and gets the sample club. A copy installed from a stick (install-windows.bat) is the same folder in
 Documents, so it finds its data the same way; a program file anywhere else uses
 Documents/LakeMark, the same data.
 
@@ -112,6 +113,7 @@ OLD_SYSTEM_FOLDER = "system"             # the data folder before 2.0, in the fo
 OLD_DATA_DIRS = (Path.home() / ".lakemark",      # the data folder before version 1.11
                  Path.home() / ".pyraceresults")  # before version 1.04
 PROPERTIES_FILE = "properties.xml"
+PORTABLE_README = "README.txt"           # beside the program: a portable or installed copy
 DEFAULT_TITLE = "LakeMark"               # the program's windows, before a club is chosen
 # Before 2.0, the output folder (for exports) when properties.xml did not say: beside a system
 # folder, or for a data folder named with --data; and earlier defaults, which nothing in the
@@ -134,10 +136,12 @@ class Settings:
 
 
 def find_data_dir(program_dir) -> Path:
-    """The program's own folder if it is a portable or installed copy's (properties.xml beside
-    it, or a system folder from before 2.0), otherwise Documents/LakeMark."""
+    """The program's own folder if it is a portable or installed copy's (its README.txt beside
+    it, as on a stick, or properties.xml, or a system folder from before 2.0), otherwise
+    Documents/LakeMark."""
     program_dir = Path(program_dir)
-    if (program_dir / PROPERTIES_FILE).is_file() or (program_dir / OLD_SYSTEM_FOLDER).is_dir():
+    if ((program_dir / PORTABLE_README).is_file() or (program_dir / PROPERTIES_FILE).is_file()
+            or (program_dir / OLD_SYSTEM_FOLDER).is_dir()):
         return program_dir
     return DATA_DIR
 

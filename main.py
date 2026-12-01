@@ -5,9 +5,12 @@
     python main.py --club CwMBC      (opens that club instead: one launcher for each club)
     python main.py --version         (prints the version and its date)
     python main.py --data FOLDER     (uses FOLDER as the data folder instead)
+    python main.py --upgrade         (moves a data folder from 1.x to 2.0's layout, and says
+                                      what was done, without opening a window)
 
-A portable or installed copy has properties.xml beside the program file, and uses that folder
-as its data folder (see storage/settings_store.py).
+A portable or installed copy has its README.txt (or properties.xml) beside the program file,
+and uses that folder as its data folder (see storage/settings_store.py). The program moves data
+from before 2.0 to the new layout when it starts; --upgrade does just that, for make_stick.sh.
 
 The Windows program file has no console (it is built --windowed), so there --version and --help
 show their text in a message box instead of printing it.
@@ -56,11 +59,14 @@ def main(argv: list[str] | None = None) -> None:
     parser = _Parser(prog=PROGRAM, description="LakeMark: race results for RC yachts.")
     parser.add_argument("-V", "--version", action=_VersionAction)
     parser.add_argument("--data", metavar="FOLDER", type=Path,
-                        help="the data folder (default: the program's own folder if "
-                             "properties.xml is beside it, otherwise Documents/LakeMark)")
+                        help="the data folder (default: the program's own folder if its "
+                             "README.txt is beside it, otherwise Documents/LakeMark)")
     parser.add_argument("--club", metavar="ABBREVIATION",
                         help="the club to open, such as RMBC or CwMBC (default: the club "
                              "chosen with Club > Open with ... when the program starts)")
+    parser.add_argument("--upgrade", action="store_true",
+                        help="move the data folder from LakeMark 1.x to 2.0's layout, say what "
+                             "was done, and exit (without opening a window)")
     args = parser.parse_args(argv)
 
     from app.storage.settings_store import DATA_DIR, find_data_dir, move_old_data_dir
@@ -68,7 +74,25 @@ def main(argv: list[str] | None = None) -> None:
     data_dir = args.data or find_data_dir(program_dir())
     if data_dir == DATA_DIR:
         move_old_data_dir()
+    if args.upgrade:
+        sys.exit(upgrade_only(data_dir))
     run(data_dir, args.club)
+
+
+def upgrade_only(data_dir: Path) -> int:
+    """Move the data folder to 2.0's layout and print what was done: 0 if all went well."""
+    from app.storage.upgrade import upgrade
+    result = upgrade(data_dir)
+    if result is None:
+        _show(f"{data_dir} has no data from before LakeMark 2.0: nothing to move.")
+        return 0
+    lines = [f"Moved to LakeMark 2.0's layout in {data_dir}: "
+             f"{', '.join(result.clubs) or 'no clubs'}."]
+    lines += [f"Not done: {p}" for p in result.problems] + result.notes
+    if result.old_folder is not None and not result.problems:
+        lines.append(f"The old data is kept as it was in {result.old_folder}.")
+    _show("\n".join(lines))
+    return 1 if result.problems else 0
 
 
 def program_dir() -> Path:

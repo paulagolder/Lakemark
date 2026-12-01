@@ -12,11 +12,13 @@
 #         lakemark             the program for Linux
 #         lakemark.exe         the program for Windows
 #         install-windows.bat  installs LakeMark on a Windows computer, in Documents\LakeMark
-#         output/              exported web pages
-#         system/              README.txt and start-linux.sh; no data
+#         README.txt           how the stick works (it also tells the program to keep its data
+#                              here, on the stick)
+#         start-linux.sh       for a Linux computer that will not run programs from a stick
 #
-# With no data in system/, the first start makes the sample club, LMBC, there, so the stick can
-# be tried at once. A club is brought across with Club > Export club and File > Import club.
+# With no data, the first start makes the sample club, LMBC, there (LMBC/club, competitions
+# and output), so the stick can be tried at once. A club is brought across with Club > Export
+# club and File > Import club.
 # The release workflow (.github/workflows/release.yml) runs this; make_stick.sh is the way to
 # make a stick with your own clubs.
 
@@ -38,12 +40,11 @@ done
 
 stick="$(mktemp -d)"
 trap 'rm -rf "$stick"' EXIT
-mkdir -p "$stick/LakeMark/output" "$stick/LakeMark/system"
+mkdir -p "$stick/LakeMark"
 cp "$linux" "$stick/LakeMark/lakemark"
 cp "$windows" "$stick/LakeMark/lakemark.exe"
 chmod +x "$stick/LakeMark/lakemark"
-cp portable/install-windows.bat "$stick/LakeMark/"
-cp portable/README.txt portable/start-linux.sh "$stick/LakeMark/system/"
+cp portable/install-windows.bat portable/README.txt portable/start-linux.sh "$stick/LakeMark/"
 cp "portable/LakeMark quick-start.pdf" "$stick/"
 
 rm -f "$folder/$zip"

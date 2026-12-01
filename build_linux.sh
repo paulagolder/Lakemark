@@ -7,8 +7,8 @@
 # Needs PyInstaller (pipx install pyinstaller), fpdf2 where PyInstaller can see it (pipx inject
 # pyinstaller fpdf2) and tkinter (sudo apt install python3-tk).
 # The program runs on this Linux version and newer ones, so build on the oldest you need.
-# Data is not part of the program: each user's competitions stay in Documents/LakeMark/system,
-# or in the portable copy's system folder.
+# Data is not part of the program: each user's clubs stay in Documents/LakeMark, or in the
+# portable copy's folder.
 
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -50,19 +50,20 @@ pyinstaller --noconfirm --clean --onefile --windowed \
     --distpath dist --workpath build --specpath build \
     main.py
 
-# The portable copy, for a USB stick: the program and output/ on top, the rest in system/.
-# system/ starts with no data; the program makes its settings there the first time it runs.
+# The portable copy, for a USB stick: the programs, README.txt (which tells the program to keep
+# its data beside it) and start-linux.sh. It starts with no data: the program makes its
+# settings, and the sample club, the first time it runs.
 echo "Making the portable copy..."
 portable=dist/LakeMark
 rm -rf "$portable"
-mkdir -p "$portable/output" "$portable/system"
-cp dist/lakemark portable/install-windows.bat "$portable/"
-cp portable/README.txt portable/start-linux.sh "$portable/system/"
+mkdir -p "$portable"
+cp dist/lakemark portable/install-windows.bat portable/README.txt portable/start-linux.sh \
+    "$portable/"
 
 echo
 echo "Done: $(pwd)/dist/lakemark"
 echo "Copy it anywhere (for example ~/.local/bin) and run it."
 echo
 echo "Portable copy: $(pwd)/$portable"
-echo "Copy the whole folder to a USB stick, and add properties.xml and the club folders"
-echo "(RMBC/, CwMBC/ ...) to its system folder: ./make_stick.sh does both."
+echo "Copy the whole folder to a USB stick, and the club folders (RMBC/, CwMBC/ ...)"
+echo "and properties.xml into it: ./make_stick.sh does both."

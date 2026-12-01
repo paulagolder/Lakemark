@@ -135,6 +135,12 @@ class SettingsTests(unittest.TestCase):
         (program / PROPERTIES_FILE).write_text("<properties/>", encoding="utf-8")
         self.assertEqual(find_data_dir(program), program)
 
+    def test_a_new_stick_is_known_by_its_readme(self):
+        program = Path(self._tmp.name) / "LakeMark"
+        program.mkdir()
+        (program / "README.txt").write_text("LakeMark - portable copy", encoding="utf-8")
+        self.assertEqual(find_data_dir(program), program)          # no settings yet
+
     def test_portable_copy_from_before_2_0(self):
         program = Path(self._tmp.name) / "LakeMark"
         (program / OLD_SYSTEM_FOLDER).mkdir(parents=True)          # to be moved to 2.0's layout
