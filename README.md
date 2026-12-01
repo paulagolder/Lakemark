@@ -22,31 +22,50 @@ This README is for working on the program itself.
 
 ## The data folder
 
-Everything lives in `~/Documents/LakeMark` (created on first run), laid out like the LakeMark
-folder on a USB stick: `output/` for exported web pages and `system/` as the data folder. On
-Windows it is the Documents folder Windows reports, which may be in OneDrive. Before version 1.11
-the data folder was `~/.lakemark`, and before 1.04 (when the program was called pyraceresults)
-`~/.pyraceresults`; the first run of a newer version moves it to `~/Documents/LakeMark/system`.
+Everything lives in `~/Documents/LakeMark`, the data folder (created on first run), laid out
+like the LakeMark folder on a USB stick. On Windows it is the Documents folder Windows reports,
+which may be in OneDrive. Each club has a folder of its own, named by its abbreviation:
 
     ~/Documents/LakeMark/
-        output/                     exported web pages, a folder for each club
-        system/                     the data folder
-            properties.xml          settings for every club
-            RMBC/                   one folder for each club, named by its abbreviation
-                RMBCClub.xml        the club's title
-                RMBCSail.xml        the club's sailors
-                RMBCClasses.xml     the club's boat classes
-                RMBCLogo.png        the club's logo (or .gif)
-                DF95_2026.cxml      the club's competitions
+        properties.xml              the program's settings
+        RMBC/                       one folder for each club
+            club/                   the club itself:
+                RMBCClub.xml        its title
+                RMBCSail.xml        its sailors
+                RMBCClasses.xml     its boat classes
+                RMBCLogo.png        its logo (or .gif)
+                reports/            its report definitions (Report designer)
+                backups/            earlier versions of its files
+            competitions/           its competitions
+                DF95_2026.cxml
                 ...
-            CwMBC/
-                CwMBCClub.xml ...
+                backups/            earlier versions, and deleted competitions
+            output/                 what is exported: web pages, PDF reports and CSV files,
+                                    a folder for each competition
+        CwMBC/
+            ...
+        backups/                    copies made when the data moved to 2.0's layout
 
-- `properties.xml`: `default_club`, the club chosen last, which the program opens with; the default number of rows
-  and columns for a new race day; and `output_folder`, where **Export HTML** writes (default
-  `output`, beside the data folder; before version 1.11 it was `~/Documents/LakeMark_output`,
-  and earlier `lakemark_output` or `raceresult_output`, and a properties.xml naming one of those
-  now gets `output`), in a sub folder for each club.
+A folder is a club's if it has `club/<abbreviation>Club.xml`, so anything else kept in the data
+folder is left alone. Every save keeps the previous version of the file in the `backups` folder
+beside it (`DF95_2026.cxml.bak`), and **Delete** moves a competition (or a report) there as
+`DF95_2026.cxml.deleted`, to be moved back if it is wanted again.
+
+**From LakeMark 1.x.** Before version 2.0 the clubs were all in `~/Documents/LakeMark/system`,
+each in a single folder, with the exports in `~/Documents/LakeMark/output`. The first time 2.0
+starts it moves them to the layout above (`app/storage/upgrade.py`): it saves each club as it was
+as a zip file in `backups/` (`RMBC_before_2.0.zip`), imports it from there, moves the club's
+exports into its `output` folder, copies `properties.xml` up, and renames the old folder
+`system (before 2.0)`. Nothing is deleted. A club that cannot be moved (a folder with its name is
+already there) is reported and left; the next start finishes the move. `lakemark --upgrade` does
+the move without opening a window. What was done is written to `backups/upgrade to 2.0.txt`.
+Older versions cannot read the new layout, so update every copy (the computer, the stick, any
+Windows installs) together. Earlier still, the data folder was `~/.lakemark` (before 1.11) or
+`~/.pyraceresults` (before 1.04): it is moved too.
+
+- `properties.xml`: `default_club`, the club chosen last, which the program opens with; and the
+  default number of rows and columns for a new race day. (Before 2.0 it also had
+  `output_folder`; each club now exports into its own `output` folder.)
 - `<club>Club.xml`: the club's title, shown at the top of the windows and on web pages. Change it,
   and the logo, with **Club > club details**.
 - `<club>Sail.xml`: the club sailors, one `<sail sailnumber="   01" boatclass="DF95" forename=".." surname=".." tag="PG" />` per boat (tag: see below). Edit it with the
@@ -113,7 +132,8 @@ year, classes, races counted or HTML folder (the file is renamed to match the na
 starts a new competition. The name gives the file name; the **full name** is free text ("DF95
 Summer Series 2026 - Chasewater"), shown in its place in the windows, reports and web pages. A
 competition without one (as every competition from before it was added) shows its name;
-**Delete** takes it off the list (the file is kept as `.cxml.deleted`, rename it back to restore it). In a competition's window, pick a
+**Delete** takes it off the list (the file is kept as `competitions/backups/<name>.cxml.deleted`:
+move it back, and rename it, to restore it). In a competition's window, pick a
 race day and click **Edit** (or double-click it). Saving the race day window writes the competition file
 straight away.
 
@@ -121,7 +141,7 @@ straight away.
 
 The **Info** menu in the competitions window has **Help** (F1), a guide for race managers
 (`app/resources/help.txt`), and **About LakeMark**: the version and its date, the Python and
-system it runs on, the open club, and where its folder, the data folder and the output folder
+system it runs on, the open club, and where its folder, its output folder and the data folder
 are. **Copy** puts those facts on the clipboard, to send with a question.
 
 ## Running it
@@ -132,10 +152,11 @@ on Debian/Ubuntu install `python3-tk`), and fpdf2 for Report (PDF):
     pip install -r requirements.txt  # fpdf2; without it everything but Report (PDF) works
 
 
-    python main.py                   # opens the default club, in ~/Documents/LakeMark/system
+    python main.py                   # opens the default club, in ~/Documents/LakeMark
     python main.py --club CwMBC      # opens another club
-    python main.py --version         # LakeMark 1.18 (1 December 2026)
+    python main.py --version         # LakeMark 2.0 (1 December 2026)
     python main.py --data FOLDER     # uses another data folder
+    python main.py --upgrade         # moves a data folder from 1.x to 2.0's layout, and exits
 
 ## Entering sail numbers
 
@@ -204,9 +225,8 @@ saved. Making the PDF needs fpdf2 (`requirements.txt`).
 ## Web pages of the results
 
 In the race day window, **Export HTML** writes the table as a web page, with each sailor's name under
-their sail number. It goes in `output_folder` (see properties.xml), in the club's folder and the
-competition's HTML folder (`directory`), for example
-`~/Documents/LakeMark/output/RMBC/Victoria2026/Race_day_1.html`. Exporting
+their sail number. It goes in the club's `output` folder, in the competition's HTML folder
+(`directory`), for example `~/Documents/LakeMark/RMBC/output/Victoria2026/Race_day_1.html`. Exporting
 the same race day again replaces its page.
 
 In a results window, **Export HTML** writes that table as `results_current.html` or
@@ -217,7 +237,7 @@ Each page is a single file (the club's title and logo included), ready to email,
 ## Security check
 
 `./security_check.sh` checks the code with Bandit (`pipx install bandit`) and writes the report
-into the output folder, in `security/`. See [SECURITY.md](SECURITY.md) for what the program does
+into `build/security/`. See [SECURITY.md](SECURITY.md) for what the program does
 outside its own files and what the findings mean.
 
 ## Making the program files
@@ -244,13 +264,16 @@ The build also makes a **portable copy** for a USB stick, `dist/LakeMark/`:
     LakeMark/
         lakemark             the program
         install-windows.bat  installs LakeMark on a Windows computer (below)
-        output/              exported web pages: the only folder users need to open
-        system/              the data folder (instead of ~/Documents/LakeMark/system),
-                             README.txt and start-linux.sh
+        README.txt           how the stick works (portable/README.txt)
+        start-linux.sh       for a Linux computer that will not run programs from a stick
+
+With its `README.txt` beside it (or `properties.xml`), the program keeps its data in its own
+folder, the stick's `LakeMark` folder, laid out like `~/Documents/LakeMark`: `properties.xml` and
+a folder for each club.
 
 To make a stick, plug it in and run
 
-    ./make_stick.sh /run/media/$USER/STICK     # data from ~/Documents/LakeMark/system (or name another)
+    ./make_stick.sh /run/media/$USER/STICK     # data from ~/Documents/LakeMark (or name another)
 
 It puts the quick-start guide for race managers, `portable/LakeMark quick-start.pdf`, at the top of
 the stick. It also puts the Windows program on the stick as `lakemark.exe`, so one stick works on Linux and
@@ -260,26 +283,29 @@ or the stick gets the Linux program only.
 
 **A stick without your data**, from GitHub: each release also has `lakemark-<version>-stick.zip`
 (made by `make_stick_zip.sh` in the release workflow). Format a stick of at least 100 MB exFAT and unzip it
-onto the top of the stick (the zip and its files together need about 80 MB): both programs, `install-windows.bat`, the quick-start guide, and an empty
-`system/`, so the first start makes the sample club, LMBC. No Linux computer or club data needed.
+onto the top of the stick (the zip and its files together need about 80 MB): both programs,
+`install-windows.bat`, `README.txt`, `start-linux.sh` and the quick-start guide, and no data, so
+the first start makes the sample club, LMBC. No Linux computer or club data needed.
 
-It builds the program if needed and copies the club folders and `properties.xml` into
-`system/` (with `output_folder` set to `output`). On a stick that already has data it only updates the
-program, leaving the data alone. It ends by saying whether the program runs straight from the
+`make_stick.sh` builds the program if needed and copies `properties.xml` and the clubs (each
+club's `club/` and `competitions/`, not its exports) onto the stick. This computer's data must be
+in 2.0's layout first: if it is still 1.x's, it says to start LakeMark 2.0 once. On a stick that
+already has clubs it only updates the program, leaving the data alone. A stick from 1.x (its data
+in `system/`) has its data moved to 2.0's layout there and then (`lakemark --upgrade`), keeping
+the old as `system (before 2.0)`. It ends by saying whether the program runs straight from the
 stick: Linux only runs `.exe`, `.bat` and `.com` files from FAT32 sticks, so on those use
 `start-linux.sh` (below), or format the stick exFAT.
 
-The program uses a `system` folder beside it as its data folder, and there the default
-`output_folder` is `output` (a relative output folder is beside the data folder). Copy the whole
-folder to the stick and put `properties.xml` and the club folders (`RMBC/`, `CwMBC/` ...) in
-`system/`. `lakemark --club CwMBC` works from the stick too. If a stick will not let the program run,
-`bash system/start-linux.sh` runs a temporary copy of it with the stick's data. `--data FOLDER`
-picks any data folder by hand.
+`lakemark --club CwMBC` works from the stick too. If a stick will not let the program run,
+`bash start-linux.sh` runs a temporary copy of it with the stick's data. `--data FOLDER` picks
+any data folder by hand.
 
 **Installing on Windows from a stick**: `install-windows.bat`, beside `lakemark.exe` on the stick,
-makes `Documents\LakeMark` (the same layout: `lakemark.exe`, `output\`, `system\`) and puts
-LakeMark on the desktop and in the Start menu. A new installation gets the stick's clubs and
-settings; where the computer already has a `system\properties.xml`, only the program is replaced.
+makes `Documents\LakeMark` (the same layout: `lakemark.exe`, `README.txt`, the settings and a
+folder for each club) and puts LakeMark on the desktop and in the Start menu. A new installation
+gets the stick's clubs and settings; where the computer already has LakeMark data, only the
+program is replaced (data from 1.x, in `system\`, is moved to the new layout the first time 2.0
+starts).
 It saves downloading the program, which browsers and Windows often block, as it is not
 code-signed (and a program copied from a stick carries no "downloaded from the internet" mark).
 
@@ -334,7 +360,7 @@ there are 15, then moving to the top of the next column); **Shift+Tab** or **Up*
             sail_number.py      matching, sorting and writing sail numbers ("1" = "01")
             race.py             Race: its name and finishers in order (place = points)
             race_day.py         RaceDay: a name, a date and its races, also seen as a table
-            club.py             Club: a club's abbreviation, title, folder and the names of its files
+            club.py             Club: a club's abbreviation, title, folder, and where its files are
             competition.py      Competition: name, full name, year, classes, races counted, race days
             sailor.py           Sailor: one club boat
             member_list.py      MemberList: the club sailors
@@ -344,14 +370,15 @@ there are 15, then moving to the top of the next column); **Shift+Tab** or **Up*
             report_definition.py  ReportDefinition: a report for the notice board, and its tables
         storage/                reading and writing files
             errors.py           StorageError, with a message that can be shown to the user
-            xml_file.py         writes a file safely, keeping a .bak
+            xml_file.py         writes a file safely, keeping a .bak in a backups folder
             competition_store.py  competition (.cxml) files
             club_store.py       the club folders: finding, making, title and logo; moving pre-1.05 files
-            club_transfer.py    a club as a zip file: Export club and Import club
+            club_transfer.py    a club as a zip file: Export club and Import club (2.0 or 1.x)
+            upgrade.py          moving a data folder from 1.x to 2.0's layout, on the first start
             race_day_csv.py     a race day as a CSV file, with a heading: Export CSV and Import CSV
             member_store.py     a club's sailors, RMBCSail.xml
             boat_class_store.py a club's boat classes, RMBCClasses.xml
-            settings_store.py   Settings: the data folder and properties.xml
+            settings_store.py   Settings: the data folder (on a stick, too) and properties.xml
             report_store.py     a club's reports, one file each in its reports folder
         services/               working with the model (no screen)
             session.py          an open file: every change is saved at once, and undone if saving fails
@@ -414,7 +441,8 @@ Older files still open and are saved in this layout the next time they change. V
 have a single `class="DF95"` and no name (the name becomes "DF95 2026"); version 1 stores each race
 day as a table of `<columns>` and `<row>`s.
 
-Each save keeps the previous version beside it as `DF95_2026.cxml.bak`.
+Each save keeps the previous version in the `backups` folder beside it, as
+`backups/DF95_2026.cxml.bak`.
 
 ## Licence
 

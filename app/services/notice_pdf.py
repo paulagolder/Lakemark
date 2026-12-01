@@ -101,9 +101,10 @@ def _document(notice: Notice, FPDF, FontFace, footer: bool):
     if notice.logo is not None:
         try:
             info = pdf.image(str(notice.logo), x=MARGIN, y=top, h=LOGO_HEIGHT)
+        except (OSError, ValueError):       # a logo that cannot be read: go without it
+            info = None
+        if info is not None:
             left, height = MARGIN + info.rendered_width + 5, LOGO_HEIGHT
-        except Exception:                   # a logo that cannot be read: go without it
-            pass
     pdf.set_xy(left, top + (height - 10) / 2)
     pdf.set_font(FONT, "B", 20)
     pdf.cell(0, 10, _text(notice.club_title))

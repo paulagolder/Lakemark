@@ -23,7 +23,7 @@ The first window lists the club's competitions. Club > New competition... (Ctrl+
 - Edit... changes its name, full name, year, classes, races counted or HTML folder.
 
 The name gives the competition's file name, so keep it short. The full name is free text, such as "DF95 Summer Series 2026 - Chasewater": if it is given, it is shown in place of the name in the windows, the reports and the web pages.
-- Delete takes it off the list. The file is kept as .cxml.deleted, so it can be brought back by renaming it.
+- Delete takes it off the list. The file is kept in the competitions folder's backups folder, as <name>.cxml.deleted, so it can be brought back by moving it back and renaming it.
 
 A competition holds up to 15 race days.
 
@@ -88,7 +88,7 @@ Report offers two reports:
 
 # Web pages
 
-Export HTML (in a race day window or a results window) writes the table as a web page, with the club's title and logo, ready to email, upload or print. Pages go in the output folder (normally Documents/LakeMark/output), in a folder for the club and the competition. Exporting again replaces the page.
+Export HTML (in a race day window or a results window) writes the table as a web page, with the club's title and logo, ready to email, upload or print. Pages go in the club's output folder (Documents/LakeMark/RMBC/output, say), in a folder for the competition; PDF reports go there too. Exporting again replaces the page.
 
 # Clubs
 
@@ -103,7 +103,8 @@ The Club menu, once a club is chosen:
 - New competition... starts a competition;
 - club details changes the club's title and logo. Choose a PNG or GIF picture: save a JPG logo as PNG first;
 - Club sailors... and Boat classes... (see above);
-- Export club... saves the club as a zip file (see Handing a club over).
+- Export club... saves the club as a zip file (see Handing a club over);
+- Export club for LakeMark 1.x... does the same for someone still using an older version.
 
 The program opens with the club chosen last.
 
@@ -113,19 +114,19 @@ To open a particular club straight away, start the program with its abbreviation
 
 # Handing a club over
 
-To pass a club on to another race manager, choose Club > Export club.... It saves the club as one zip file: its title, logo, sailors, classes and competitions.
+To pass a club on to another race manager, choose Club > Export club.... It saves the club as one zip file: its title, logo, sailors, classes, reports and competitions. If they still use LakeMark 1.x, choose Club > Export club for LakeMark 1.x... instead: the same, laid out for the older version, but without the reports, which it does not have.
 
-The other race manager chooses File > Import club... and picks the file; the program changes to the club, and it appears in their File > Choose club list. Import never overwrites a club they already have.
+The other race manager chooses File > Import club... and picks the file; the program changes to the club, and it appears in their File > Choose club list. Import takes a zip from LakeMark 1.x as well, and puts each file in its new place. It never overwrites a club they already have.
 
 Once the club is handed over, only one person should go on entering its results, or the two copies will differ.
 
 # On a USB stick
 
-A portable copy is a LakeMark folder holding the program (lakemark for Linux, lakemark.exe for Windows), an output folder (the web pages you export: the only folder you need to open) and a system folder (the program's own files: leave it alone). Both programs use the same folders, so the results are the same on either kind of computer. Keep them together, and close the program before unplugging the stick.
+A portable copy is a LakeMark folder holding the program (lakemark for Linux, lakemark.exe for Windows), its README.txt (keep it: it tells the program its data is on the stick) and a folder for each club, laid out as below. Both programs use the same folders, so the results are the same on either kind of computer. Keep them together, and close the program before unplugging the stick.
 
 If the program will not start from the stick on Linux, open a terminal and run
 
-    bash /path/to/LakeMark/system/start-linux.sh
+    bash /path/to/LakeMark/start-linux.sh
 
 In the Files app, if double-clicking opens the program as a document, right-click it and choose "Run as a Program".
 
@@ -133,8 +134,18 @@ To install LakeMark on a Windows computer, double-click install-windows.bat in t
 
 # Where things are kept
 
-Info > About shows this club's folder, the data folder and the output folder.
+Info > About shows this club's folder, its output folder and the data folder.
 
-Everything lives in the LakeMark folder in your Documents folder, laid out like a stick: the web pages you export in its output folder, and the program's own files in its system folder (the data folder): the settings, and one folder for each club with its sailors, boat classes, logo and competitions. A portable copy uses the system folder beside the program instead. Each save keeps the previous version of a file beside it as .bak.
+Everything lives in the LakeMark folder in your Documents folder (the data folder), laid out like a stick: the settings (properties.xml), and a folder for each club, named by its abbreviation, holding three folders:
 
-Before version 1.11 the data folder was .lakemark in your home folder: the first time a newer version starts, it moves it to Documents/LakeMark/system.
+- club: the club's own files: its sailors, boat classes, logo and reports;
+- competitions: its competitions;
+- output: what you export: web pages, PDF reports and CSV files. This is the folder you will want to open.
+
+The program looks after the club and competitions folders: leave them alone. Each save keeps the previous version of a file in a backups folder beside it, as .bak, and a deleted competition or report goes there too. A portable copy keeps the same folders beside the program instead.
+
+# From LakeMark 1.x
+
+Before version 2.0 the clubs were all in a folder called system (Documents/LakeMark/system), with the exports in Documents/LakeMark/output. The first time LakeMark 2.0 starts, it moves them to the new layout and says what it did. It saves each club as it was in Documents/LakeMark/backups first, and keeps the old folder, renamed "system (before 2.0)", so nothing is lost. If a club cannot be moved (because a folder with its name is already there), it says so: move or rename that folder, and start LakeMark again to finish.
+
+Older versions of LakeMark cannot read the new layout, so update every copy, the stick and any computer it was installed on, to 2.0. Even older data, in the .lakemark folder in your home folder (before version 1.11), is moved too.
