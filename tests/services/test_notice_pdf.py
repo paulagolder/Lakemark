@@ -6,17 +6,18 @@ from pathlib import Path
 from unittest import mock
 
 from app.services import notice_pdf
-from app.services.notice import Notice
+from app.model.report_definition import CURRENT, FINAL, RACE_DAY, Section
 from app.services.notice_pdf import PdfUnavailable, _group_spans, notice_pdf as make_pdf
-from app.services.scoring import current_results, final_results
-from tests.services.test_notice import results
+from tests.services.test_notice import notice as make_notice
 
 HAVE_FPDF = importlib.util.find_spec("fpdf") is not None
 
 
-def notice(**details) -> Notice:
-    return Notice("Chasewater Model Boat Club", "DF65 2026", 2026, "Results", "1 December 2026",
-                  [current_results(results()), final_results(results(2))], **details)
+def notice(totals_only: bool = True, logo: Path | None = None):
+    n = make_notice(Section(RACE_DAY), Section(CURRENT, totals_only=totals_only),
+                    Section(FINAL, races=2, totals_only=totals_only))
+    n.logo = logo
+    return n
 
 
 class GroupSpanTests(unittest.TestCase):

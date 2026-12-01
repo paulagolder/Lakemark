@@ -10,6 +10,7 @@ named by the abbreviation too:
         RMBCLogo.png        the club's logo (or .gif), if it has one
         DF95_2026.cxml      the club's competitions
         ...
+        reports/            the club's report definitions (Weekly_notice.xml ...)
 
 An abbreviation is 1 to MAX_ABBREVIATION letters or digits, such as RMBC or CwMBC. Clubs are
 told apart ignoring case, so a launcher started with --club cwmbc finds CwMBC.
@@ -23,6 +24,7 @@ from pathlib import Path
 
 MAX_ABBREVIATION = 10
 LOGO_TYPES = (".png", ".gif")            # what Tk 8.6 can show
+REPORTS_FOLDER = "reports"               # the one folder in a club's folder
 
 _ABBREVIATION = re.compile(rf"[A-Za-z0-9]{{1,{MAX_ABBREVIATION}}}")
 
@@ -56,6 +58,11 @@ class Club:
     @property
     def classes_file(self) -> Path:
         return self.folder / f"{self.abbreviation}Classes.xml"
+
+    @property
+    def reports_folder(self) -> Path:
+        """The club's report definitions, one file each (storage/report_store.py)."""
+        return self.folder / REPORTS_FOLDER
 
     def logo_file(self, suffix: str) -> Path:
         return self.folder / f"{self.abbreviation}Logo{suffix}"

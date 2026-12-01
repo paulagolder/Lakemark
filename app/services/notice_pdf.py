@@ -1,12 +1,13 @@
-"""notice_pdf.py - a results notice (notice.Notice) as an A4 PDF, for the club's notice board.
+"""notice_pdf.py - a report (notice.Notice) as an A4 PDF, for the club's notice board.
 
     write_notice_pdf(notice, path)
     data = notice_pdf(notice)               # the PDF itself, as bytes
 
 The page has the club's logo and title, the competition's title and year, the report's title
-and date, then each table with its heading and note, its headings on a dark band as on the web
-pages. With many columns (the race days) the type is smaller, so the table fits across the
-page; a table too long for one page carries on over the next, with its headings repeated.
+and date, then each section's table with its heading and note, its headings on a dark band as on the web
+pages. The tables' type is as large as lets everything fit on the one page: smaller with many
+columns (the race days) or many rows. At the smallest (5 points) a notice too long for the page
+carries on over the next, the table's headings repeated.
 
 Needs fpdf2 (pip install fpdf2); without it these raise PdfUnavailable.
 """
@@ -16,8 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..storage.errors import StorageError
-from .notice import Notice, TableCells, competition_heading, table_cells, table_title
-from .results_table import results_note
+from .notice import Notice, TableCells, competition_heading
 
 MARGIN = 15                     # mm, all round
 LOGO_HEIGHT = 20                # mm
@@ -50,6 +50,15 @@ def notice_pdf(notice: Notice) -> bytes:
         raise PdfUnavailable("Making a PDF needs fpdf2, which is not installed "
                              "(pip install fpdf2).") from exc
 
+    for largest in SIZES:                   # the largest type that fits on one page
+        pdf = _page(notice, largest, FPDF, FontFace)
+        if pdf.pages_count == 1:
+            break
+    return bytes(pdf.output())
+
+
+def _page(notice: Notice, largest: float, FPDF, FontFace):
+    """The notice, its tables' type no larger than largest (in points)."""
     pdf = FPDF(orientation="portrait", unit="mm", format="A4")
     pdf.set_margins(MARGIN, MARGIN, MARGIN)
     pdf.set_auto_page_break(True, margin=MARGIN)
@@ -82,31 +91,29 @@ def notice_pdf(notice: Notice) -> bytes:
     pdf.line(MARGIN, pdf.get_y() + 2, pdf.w - MARGIN, pdf.get_y() + 2)
     pdf.ln(6)
 
-    for results in notice.tables:
+    for section in notice.sections:
         pdf.set_font(FONT, "B", 13)
-        pdf.cell(0, 8, _text(table_title(results)), new_x="LMARGIN", new_y="NEXT")
-        note = results_note(results)
-        if note:
+        pdf.cell(0, 8, _text(section.title), new_x="LMARGIN", new_y="NEXT")
+        if section.note:
             pdf.set_font(FONT, "", 9)
             pdf.set_text_color(*GREY)
-            pdf.multi_cell(0, 4.5, _text(note), new_x="LMARGIN", new_y="NEXT")
+            pdf.multi_cell(0, 4.5, _text(section.note), new_x="LMARGIN", new_y="NEXT")
             pdf.set_text_color(0)
         pdf.ln(2)
-        cells = table_cells(results, notice.totals_only)
-        if cells.rows:
-            _table(pdf, cells, FontFace)
+        if section.cells is not None and section.cells.rows:
+            _table(pdf, section.cells, largest, FontFace)
         else:
             pdf.set_font(FONT, "I", 10)
-            pdf.cell(0, 6, "No one in this table yet.", new_x="LMARGIN", new_y="NEXT")
+            pdf.cell(0, 6, _text(section.empty), new_x="LMARGIN", new_y="NEXT")
         pdf.ln(6)
-    return bytes(pdf.output())
+    return pdf
 
 
-def _table(pdf, cells: TableCells, FontFace) -> None:
+def _table(pdf, cells: TableCells, largest: float, FontFace) -> None:
     grouped = any(cells.groups)
     spans = _group_spans(cells.groups)
     usable = pdf.w - 2 * MARGIN
-    for size in SIZES:                      # the largest type that fits across the page
+    for size in [s for s in SIZES if s <= largest]:     # the largest type that fits across
         pad = 1.5 if size >= 8 else 0.8     # mm, each side of a cell's text
         widths = _column_widths(pdf, cells, spans, size, pad)
         if sum(widths) <= usable:

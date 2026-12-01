@@ -6,12 +6,14 @@ from pathlib import Path
 
 from app.model.competition import Competition
 from app.model.member_list import MemberList
+from app.model.report_definition import CURRENT, ReportDefinition, Section
 from app.model.sailor import Sailor
 from app.storage.club_store import create_club, find_club, list_clubs, set_logo
 from app.storage.club_transfer import export_club, export_filename, import_club
 from app.storage.competition_store import list_competitions, save_competition
 from app.storage.errors import StorageError
 from app.storage.member_store import load_members, save_members
+from app.storage.report_store import list_reports, save_report
 
 ANN = Sailor("   12", "DF95", "Ann", "Smith")
 
@@ -57,6 +59,16 @@ class ClubTransferTests(unittest.TestCase):
         self.assertEqual([c.name for _, c, _ in list_competitions(club.folder)], ["DF95 2026"])
         self.assertEqual([p.name for p in self.theirs.iterdir()], ["CwMBC"])   # nothing left over
 
+    def test_reports_go_with_the_club(self):
+        save_report(ReportDefinition("Weekly notice", sections=[Section(CURRENT)]),
+                    self.club.reports_folder)
+        export_club(self.club, self.zip)
+        with zipfile.ZipFile(self.zip) as archive:
+            self.assertIn("CwMBC/reports/Weekly_notice.xml", archive.namelist())
+        club = import_club(self.theirs, self.zip)
+        reports, problems = list_reports(club.reports_folder)
+        self.assertEqual(([d.name for _, d in reports], problems), (["Weekly notice"], []))
+
     def test_beside_other_clubs(self):
         create_club(self.theirs, "RMBC")
         export_club(self.club, self.zip)
@@ -80,6 +92,8 @@ class ClubTransferTests(unittest.TestCase):
             "leads outside": {"CwMBC/CwMBCClub.xml": club_xml, "CwMBC/../../evil.txt": b"x"},
             "absolute": {"/CwMBC/CwMBCClub.xml": club_xml},
             "sub folder": {"CwMBC/CwMBCClub.xml": club_xml, "CwMBC/sub/x.txt": b"x"},
+            "deeper in reports": {"CwMBC/CwMBCClub.xml": club_xml, "CwMBC/reports/a/x.xml": b"x"},
+            "out of reports": {"CwMBC/CwMBCClub.xml": club_xml, "CwMBC/reports/../../x": b"x"},
             "loose file": {"CwMBCClub.xml": club_xml},
             "bad abbreviation": {"Chase water/Chase waterClub.xml": club_xml},
         }

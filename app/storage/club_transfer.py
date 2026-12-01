@@ -4,17 +4,20 @@
     club = import_club(data_dir, path)
 
 The zip holds the club's folder and every file in it: its details, sailors, classes, logo and
-competitions, with their backups (.bak) and deleted competitions (.cxml.deleted):
+competitions, with their backups (.bak) and deleted competitions (.cxml.deleted), and its
+report definitions:
 
     CwMBC/
         CwMBCClub.xml
         CwMBCSail.xml
         ...
+        reports/
+            Weekly_notice.xml
 
 Importing puts the folder into the data folder, where the program finds it like any other club.
 A zip is only imported if it is one club's folder (with its Club.xml) and nothing else: no
-other folders, no names that lead outside it, and not too big. A club that is already there
-(the same abbreviation, ignoring case) is never overwritten.
+other folders (but its reports folder), no names that lead outside it, and not too big. A club
+that is already there (the same abbreviation, ignoring case) is never overwritten.
 """
 
 from __future__ import annotations
@@ -26,7 +29,7 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from ..model.club import Club, abbreviation_problem
+from ..model.club import REPORTS_FOLDER, Club, abbreviation_problem
 from .club_store import find_club, load_club
 from .errors import StorageError
 
@@ -45,11 +48,11 @@ def export_club(club: Club, path) -> Path:
     path = Path(path)
     tmp = path.with_name(path.name + ".tmp")
     try:
-        files = sorted(p for p in club.folder.iterdir()
-                       if p.is_file() and not p.name.endswith(_SKIPPED))
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as archive:
-            for file in files:
+            for file in _files(club.folder):
                 archive.write(file, f"{club.abbreviation}/{file.name}")
+            for file in _files(club.reports_folder):
+                archive.write(file, f"{club.abbreviation}/{REPORTS_FOLDER}/{file.name}")
         os.replace(tmp, path)
     except OSError as exc:
         raise StorageError(f"Could not write {path.name}: {exc.strerror or exc}") from exc
@@ -57,6 +60,13 @@ def export_club(club: Club, path) -> Path:
         if tmp.exists():
             tmp.unlink(missing_ok=True)
     return path
+
+
+def _files(folder: Path) -> list[Path]:
+    """The files in folder (none if there is no folder), leaving out half-written ones."""
+    if not folder.is_dir():
+        return []
+    return sorted(p for p in folder.iterdir() if p.is_file() and not p.name.endswith(_SKIPPED))
 
 
 def _club_files(archive: zipfile.ZipFile) -> tuple[str, list[zipfile.ZipInfo]]:
@@ -70,10 +80,12 @@ def _club_files(archive: zipfile.ZipFile) -> tuple[str, list[zipfile.ZipInfo]]:
     folders = set()
     for member in members:
         parts = PurePosixPath(member.filename).parts
-        if (len(parts) != 2 or "\\" in member.filename or ":" in member.filename
-                or parts[1] in (".", "..")):
+        in_reports = len(parts) == 3 and parts[1] == REPORTS_FOLDER
+        if (len(parts) != 2 and not in_reports or "\\" in member.filename
+                or ":" in member.filename or parts[-1] in (".", "..")):
             raise StorageError("The zip file should hold one club folder with its files "
-                               f"directly in it; it has {member.filename}.")
+                               f"directly in it (and its {REPORTS_FOLDER} folder); it has "
+                               f"{member.filename}.")
         folders.add(parts[0])
     if len(folders) != 1:
         raise StorageError(f"The zip file holds more than one folder: {', '.join(sorted(folders))}.")
@@ -109,8 +121,10 @@ def import_club(data_dir, path) -> Club:
                 folder = Path(tmp) / abbreviation
                 folder.mkdir()
                 for member in members:
-                    with archive.open(member) as source, \
-                            open(folder / PurePosixPath(member.filename).name, "wb") as copy:
+                    parts = PurePosixPath(member.filename).parts
+                    place = folder.joinpath(*parts[1:])     # the file, or reports/ and the file
+                    place.parent.mkdir(exist_ok=True)
+                    with archive.open(member) as source, open(place, "wb") as copy:
                         shutil.copyfileobj(source, copy)
                 os.replace(folder, target)
     except zipfile.BadZipFile:

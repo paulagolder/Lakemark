@@ -9,8 +9,8 @@ current results (every boat, by average points per race), the final results (onl
 that have sailed the competition's races counted, by points; needs races counted to be set),
 the final results for another number of races (asked for; to see how they would look),
 and exports either as an abridged web page: the totals only, without the race days.
-Report gives a short text summary of the competition (simple text), or a one-page notice for
-the club's notice board with the tables chosen, as an A4 PDF.
+Report gives a short text summary of the competition (simple text), or makes one of the club's
+saved reports for the notice board as an A4 PDF; Report designer... makes and changes them.
 """
 
 from __future__ import annotations
@@ -26,8 +26,9 @@ from ..model.competition import safe_file_name
 from ..model.limits import MAX_RACE_DAYS
 from ..model.member_list import MemberList
 from ..model.race_day import RaceDay, default_races
+from ..model.report_definition import ReportDefinition
 from ..services.html_export import export_results_html
-from ..services.notice import Notice
+from ..services.notice import build_notice
 from ..services.notice_pdf import write_notice_pdf
 from ..services.race_day_import import ImportRefused, plan_import, source_text
 from ..services.report import competition_summary, summary_text
@@ -36,10 +37,11 @@ from ..services.session import CompetitionSession
 from ..storage.errors import StorageError
 from ..storage.member_store import load_members
 from ..storage.race_day_csv import read_race_day_csv
+from ..storage.report_store import list_reports
 from ..storage.settings_store import Settings, downloads_dir
 from .browser import open_in_browser
-from .notice_dialog import NoticeDialog
 from .race_day_window import RaceDayWindow
+from .report_designer import ReportDesigner
 from .report_window import ReportWindow
 from .results_window import ResultsWindow
 
@@ -57,6 +59,7 @@ class CompetitionWindow(tk.Toplevel):
         self.settings = settings
         self.club = club
         self._on_close = on_close
+        self._designer: ReportDesigner | None = None
         self.title(f"{club.title} - {session.competition.title}")
         self.geometry("900x560")
         self.minsize(720, 440)
@@ -93,10 +96,9 @@ class CompetitionWindow(tk.Toplevel):
         self.results_button["menu"] = self.results_menu
         self.results_button.pack(side="right", padx=(4, 0))
         report_button = ttk.Menubutton(header, text="Report")
-        report_menu = tk.Menu(report_button, tearoff=False)
-        report_menu.add_command(label="Report (simple text)", command=self.show_report)
-        report_menu.add_command(label="Report (PDF)...", command=self.show_notice)
-        report_button["menu"] = report_menu
+        self.report_menu = tk.Menu(report_button, tearoff=False,
+                                   postcommand=self._fill_report_menu)
+        report_button["menu"] = self.report_menu
         report_button.pack(side="right", padx=(4, 0))
         self.title_var = tk.StringVar()
         self.path_var = tk.StringVar()
@@ -403,52 +405,68 @@ class CompetitionWindow(tk.Toplevel):
         ReportWindow(self, summary_text(summary), competition.title,
                      folder=self._html_folder())
 
-    def show_notice(self) -> None:
-        """Ask what goes on a one-page notice for the notice board (the club, the competition,
-        a title and date, and the tables chosen), save it as an A4 PDF and offer to open it."""
-        competition = self.session.competition
-        results = self._results()
-        choice = NoticeDialog(self, competition.race_count,
-                              max((r.races for r in results.competitors), default=1)).show()
-        if choice is None:
+    def _fill_report_menu(self) -> None:
+        """The Report menu, made afresh each time it opens: the text summary, the club's saved
+        reports (each makes its PDF) and the designer."""
+        menu = self.report_menu
+        menu.delete(0, tk.END)
+        menu.add_command(label="Report (simple text)", command=self.show_report)
+        menu.add_separator()
+        reports, _ = list_reports(self.club.reports_folder)
+        for _, definition in reports:
+            menu.add_command(label=definition.name,
+                             command=lambda d=definition: self.make_report(d))
+        if not reports:
+            menu.add_command(label="(no saved reports yet)", state="disabled")
+        menu.add_separator()
+        menu.add_command(label="Report designer...", command=self.open_designer)
+
+    def open_designer(self) -> None:
+        if self._designer is not None and self._designer.winfo_exists():
+            self._designer.lift()
+            self._designer.focus_set()
             return
-        tables = []
-        if choice.current:
-            tables.append(current_results(results))
-        if choice.final:
-            tables.append(final_results(results))
-        if choice.other_count:
-            tables.append(final_results(self._results(choice.other_count)))
-        notice = Notice(self.club.title, competition.title, competition.year,
-                        choice.report_title, choice.date, tables, choice.totals_only,
-                        self.club.logo)
+        self._designer = ReportDesigner(self, self.club.reports_folder, on_make=self.make_report)
+
+    def make_report(self, definition: ReportDefinition) -> None:
+        """Make the report for this competition as an A4 PDF, ask where to save it and offer
+        to open it."""
+        competition = self.session.competition
+        notice = build_notice(definition, competition, self._results, club_title=self.club.title,
+                              resolver=self.session.resolver(self._members()),
+                              logo=self.club.logo)
         folder = self._html_folder()
         try:
             folder.mkdir(parents=True, exist_ok=True)       # the reports' folder, to begin in
         except OSError:
             pass
+        parent = self._designer if self._designer is not None and self._designer.winfo_exists() \
+            else self
+        name = f"{safe_file_name(competition.title, 'competition')}_" \
+               f"{safe_file_name(definition.name, 'report')}.pdf"
         path = filedialog.asksaveasfilename(
-            parent=self, title="Save the report", defaultextension=".pdf",
-            filetypes=[("PDF files", "*.pdf")],
-            initialdir=folder if folder.is_dir() else None,
-            initialfile=f"{safe_file_name(competition.title, 'competition')}_report.pdf")
+            parent=parent, title="Save the report", defaultextension=".pdf",
+            filetypes=[("PDF files", "*.pdf")], initialdir=folder if folder.is_dir() else None,
+            initialfile=name)
         if not path:
             return
         try:
             write_notice_pdf(notice, path)
         except StorageError as exc:
-            messagebox.showerror("Report (PDF)", str(exc), parent=self)
+            messagebox.showerror(definition.name, str(exc), parent=parent)
             return
-        if messagebox.askyesno("Report (PDF)", f"Saved to\n{path}\n\nOpen it?", parent=self):
+        if messagebox.askyesno(definition.name, f"Saved to\n{path}\n\nOpen it?", parent=parent):
             open_in_browser(Path(path))
 
     def _results(self, race_count: int | None = None):
+        return competition_results(self.session.competition,
+                                   self.session.resolver(self._members()), race_count)
+
+    def _members(self) -> MemberList | None:
         try:
-            members = load_members(self.club.sailors_file)
+            return load_members(self.club.sailors_file)
         except StorageError:
-            members = None                 # still work out the results, just without names
-        return competition_results(self.session.competition, self.session.resolver(members),
-                                   race_count)
+            return None                    # still work out the results, just without names
 
     def _html_folder(self):
         """Where this competition's web pages and report go: in the club's output folder."""
