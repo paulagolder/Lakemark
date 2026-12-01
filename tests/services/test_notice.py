@@ -7,8 +7,9 @@ from app.model.competition import Competition
 from app.model.member_list import MemberList
 from app.model.race import Race
 from app.model.race_day import RaceDay
-from app.model.report_definition import (BY_NAME, BY_SAIL, CURRENT, DATE_LATEST_RACE_DAY, FINAL,
-                                         RACE_DAY, ReportDefinition, Section)
+from app.model.report_definition import (BY_NAME, BY_SAIL, CURRENT, DATE_LATEST_RACE_DAY, DAYS,
+                                         FINAL, LEADERS, RACE_DAY, SUMMARY, ReportDefinition,
+                                         Section)
 from app.model.sail_entry import SailResolver
 from app.model.sailor import Sailor
 from app.services.notice import (Notice, build_notice, competition_heading, latest_race_day,
@@ -45,6 +46,10 @@ class BuildNoticeTests(unittest.TestCase):
         n = notice(Section(CURRENT))
         self.assertEqual((n.club_title, competition_heading(n), n.report_title, n.date),
                          ("Chasewater Model Boat Club", "DF65 2026", "Results", "1 December 2026"))
+
+    def test_landscape_from_the_definition(self):
+        self.assertFalse(notice(Section(CURRENT)).landscape)
+        self.assertTrue(notice(Section(CURRENT), landscape=True).landscape)
 
     def test_dated_by_the_latest_race_day(self):
         self.assertEqual(notice(Section(CURRENT), date=DATE_LATEST_RACE_DAY).date,
@@ -90,13 +95,47 @@ class BuildNoticeTests(unittest.TestCase):
 
     def test_final_on_another_race_count(self):
         section = notice(Section(FINAL, races=3)).sections[0]
-        self.assertEqual(section.title, "Final results (best 3 races)")
+        self.assertEqual(section.title, "Best of 3 Races (Summary)")
         self.assertEqual([row[1] for row in section.cells.rows], ["12"])  # only 12 sailed 3
+
+    def test_competition_summary(self):
+        section = notice(Section(SUMMARY), comp=competition(race_count=2)).sections[0]
+        self.assertEqual(section.title, "Competition Summary")
+        self.assertEqual(section.cells.headings, ["", ""])                # no heading row
+        self.assertEqual(section.cells.rows, [
+            ["Race days", "2 (of 15)"], ["Races sailed", "3 (of 4 in the tables)"],
+            ["Finishes", "6"], ["Competitors", "3 different sailors"],
+            ["    DF65", "2"], ["    not a club sailor", "1"],
+            ["Qualified", "2 with 2 races or more (in Best of 2 Races)"]])
+
+    def test_race_day_summary(self):
+        section = notice(Section(DAYS)).sections[0]
+        self.assertEqual(section.cells.headings, ["Race day", "Races", "Sailors", "Finishes"])
+        self.assertEqual(section.cells.rows, [["Day 1 (07/11/2026)", "2", "2", "4"],
+                                              ["Day 2 (21/11/2026)", "1", "2", "2"]])
+
+    def test_leading_sailors(self):
+        section = notice(Section(LEADERS)).sections[0]
+        self.assertEqual(section.note, "The top 3 on Average Points (average points per race).")
+        self.assertEqual([row[:4] for row in section.cells.rows],
+                         [["1", "12", "DF65", "Ann Smith"], ["2", "07", "DF65", "Bob Jones"],
+                          ["3", "99", "", ""]])
+
+    def test_leading_sailors_top_one(self):
+        section = notice(Section(LEADERS, top=1)).sections[0]
+        self.assertEqual([row[1] for row in section.cells.rows], ["12"])
+
+    def test_leading_sailors_tied_for_the_last_place(self):
+        comp = Competition("X", 2026, ["df65"], race_days=[
+            RaceDay("Day 1", [Race("A", ["12", "7"]), Race("B", ["7", "12"])])])
+        section = notice(Section(LEADERS, top=1), comp=comp).sections[0]
+        self.assertEqual([row[0] for row in section.cells.rows], ["1", "1"])   # both 1.50
 
     def test_sections_in_order(self):
         n = notice(Section(RACE_DAY), Section(CURRENT), Section(FINAL, races=2))
         self.assertEqual([s.title for s in n.sections],
-                         ["Day 2 (21/11/2026)", "Current results", "Final results (best 2 races)"])
+                         ["Day 2 (21/11/2026)", "Average Points (Summary)",
+                          "Best of 2 Races (Summary)"])
 
 
 class TableCellsTests(unittest.TestCase):
@@ -120,7 +159,7 @@ class NoticeTextTests(unittest.TestCase):
                                      "Results - 1 December 2026"])
         self.assertIn("Place  A", lines)
         self.assertIn("    1  12 Ann Smith", lines)
-        self.assertIn("Final results (best 3 races)", lines)
+        self.assertIn("Best of 3 Races (Summary)", lines)
 
     def test_no_tables(self):
         self.assertIn("No tables chosen.", notice_text(notice()))

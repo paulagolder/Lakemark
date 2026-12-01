@@ -4,8 +4,8 @@ designer... in a competition's window).
     ReportDesigner(parent, club.reports_folder, on_make=make_report)
 
 The club's reports are listed on the left; the one picked is shown on the right: its name, the
-title printed on the page, its date, and its sections (tables) in order, each with its options
-below the list. Save writes it to its file in the reports folder (storage/report_store.py);
+title printed on the page, its date, portrait or landscape, and its sections (tables) in order,
+each with its options below the list. Save writes it to its file in the reports folder (storage/report_store.py);
 Make PDF calls on_make with the report as it is shown, saved or not.
 """
 
@@ -17,13 +17,17 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 from typing import Callable
 
-from ..model.report_definition import (BY_RANK, CURRENT, DATE_LATEST_RACE_DAY, DATE_TODAY, FINAL,
-                                       KIND_TITLES, KINDS, ORDER_TITLES, ORDERS, RACE_DAY,
-                                       ReportDefinition, Section)
+from ..model.report_definition import (BY_RANK, CURRENT, DATE_LATEST_RACE_DAY, DATE_TODAY, DAYS,
+                                       FINAL, FIXED, KIND_TITLES, KINDS, LEADERS, ORDER_TITLES,
+                                       ORDERS, RACE_DAY, SUMMARY, ReportDefinition, Section)
 from ..storage.errors import StorageError
 from ..storage.report_store import delete_report, list_reports, report_path, save_report
 
 NEW_NAME = "New report"
+FIXED_DESCRIPTIONS = {
+    SUMMARY: "Race days, races sailed, finishes, competitors (in each class) and how many qualify.",
+    DAYS: "A row for each race day: its races, sailors and finishes.",
+}
 
 
 class ReportDesigner(tk.Toplevel):
@@ -88,9 +92,17 @@ class ReportDesigner(tk.Toplevel):
                         variable=self.date_var).pack(side="left")
         ttk.Radiobutton(dates, text="the latest race day's", value=DATE_LATEST_RACE_DAY,
                         variable=self.date_var).pack(side="left", padx=(12, 0))
+        self.landscape_var = tk.BooleanVar(value=False)
+        ttk.Label(right, text="Page:").grid(row=4, column=0, sticky="w", pady=2)
+        pages = ttk.Frame(right)
+        pages.grid(row=4, column=1, sticky="w", pady=2)
+        ttk.Radiobutton(pages, text="portrait", value=False,
+                        variable=self.landscape_var).pack(side="left")
+        ttk.Radiobutton(pages, text="landscape (for wide tables)", value=True,
+                        variable=self.landscape_var).pack(side="left", padx=(12, 0))
 
         heading = ttk.Frame(right)
-        heading.grid(row=4, column=0, columnspan=2, sticky="we", pady=(12, 2))
+        heading.grid(row=5, column=0, columnspan=2, sticky="we", pady=(12, 2))
         ttk.Label(heading, text="Tables, in the order printed").pack(side="left")
         for text, command in (("Down", lambda: self._move(1)), ("Up", lambda: self._move(-1)),
                               ("Remove", self._remove_section)):
@@ -102,11 +114,11 @@ class ReportDesigner(tk.Toplevel):
         add["menu"] = add_menu
         add.pack(side="right", padx=2)
         self.section_list = tk.Listbox(right, height=6, exportselection=False, activestyle="none")
-        self.section_list.grid(row=5, column=0, columnspan=2, sticky="nsew")
+        self.section_list.grid(row=6, column=0, columnspan=2, sticky="nsew")
         self.section_list.bind("<<ListboxSelect>>", lambda e: self._show_options())
-        right.rowconfigure(5, weight=1)
+        right.rowconfigure(6, weight=1)
         self.options = ttk.LabelFrame(right, text="Options", padding=8)
-        self.options.grid(row=6, column=0, columnspan=2, sticky="we", pady=(8, 0))
+        self.options.grid(row=7, column=0, columnspan=2, sticky="we", pady=(8, 0))
 
     # -- the list of reports -----------------------------------------------------------------
 
@@ -162,6 +174,7 @@ class ReportDesigner(tk.Toplevel):
             self.name_var.set(definition.name)
             self.title_var.set(definition.title)
             self.date_var.set(definition.date)
+            self.landscape_var.set(definition.landscape)
             self.sections = list(definition.sections)
             self.status_var.set("")
         self._refresh_sections(select=0 if self.sections else None)
@@ -219,7 +232,7 @@ class ReportDesigner(tk.Toplevel):
     def _draft(self) -> ReportDefinition:
         """The report as shown. Raises ValueError (no name)."""
         return ReportDefinition(self.name_var.get(), self.title_var.get(), self.date_var.get(),
-                                list(self.sections))
+                                list(self.sections), self.landscape_var.get())
 
     def _changed(self) -> bool:
         if self.index is None:
@@ -352,6 +365,32 @@ class ReportDesigner(tk.Toplevel):
                             command=lambda: self._set(at, names=names.get())).pack(anchor="w")
             self._keep(names)
             return
+        if section.kind in FIXED:
+            ttk.Label(self.options, text=FIXED_DESCRIPTIONS[section.kind]).pack(anchor="w")
+            ttk.Label(self.options, text="(no options)", foreground="gray40").pack(anchor="w")
+            return
+        if section.kind == LEADERS:
+            ttk.Label(self.options, text="The top sailors on Average Points (more if they tie "
+                      "for the last place).").pack(anchor="w")
+            top = tk.StringVar(value=str(section.top))
+
+            def top_changed(*_):
+                try:
+                    count = int(top.get())
+                except ValueError:
+                    return                          # not a number (yet): leave it as it was
+                if count >= 1:
+                    self._set(at, top=count)
+
+            row = ttk.Frame(self.options)
+            row.pack(anchor="w", pady=(4, 0))
+            ttk.Label(row, text="Top:").pack(side="left")
+            ttk.Spinbox(row, from_=1, to=99, width=4, textvariable=top,
+                        command=top_changed).pack(side="left", padx=4)
+            ttk.Label(row, text="sailors").pack(side="left")
+            top.trace_add("write", top_changed)
+            self._keep(top)
+            return
 
         order = tk.StringVar(value=section.order)
         row = ttk.Frame(self.options)
@@ -363,7 +402,7 @@ class ReportDesigner(tk.Toplevel):
                             command=lambda: self._set(at, order=order.get())).pack(
                 side="left", padx=(8, 0))
         totals = tk.BooleanVar(value=section.totals_only)
-        ttk.Checkbutton(self.options, text="Totals only (leave out the race days)",
+        ttk.Checkbutton(self.options, text="Summary (the totals only, without the race days)",
                         variable=totals,
                         command=lambda: self._set(at, totals_only=totals.get())).pack(anchor="w")
         self._keep(order, totals)

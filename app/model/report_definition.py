@@ -4,12 +4,20 @@
                                   [Section(RACE_DAY), Section(CURRENT, order=BY_RANK)])
 
 A report has a name (what it is chosen by), a title (printed on the page; blank: the name), a
-date (the day it is made, or the latest race day's) and its sections, printed in order. Each
-section is one table, with its own options:
+date (the day it is made, or the latest race day's), its pages (portrait, or landscape for wide
+tables) and its sections, printed in order. Each section is one table, with its own options:
 
     RACE_DAY    the latest race day's results: show the sailors' names or not
-    CURRENT     the current results: in place, sail number or name order; totals only or not
-    FINAL       the final results: the same options, and races counted (None: the competition's)
+    CURRENT     Average Points: in place, sail number or name order; the Summary (totals only)
+                or not
+    FINAL       Best of N Races: the same options, and N, the races counted (None: the
+                competition's)
+    SUMMARY     the Competition Summary: race days, races, finishes, competitors, qualified
+    DAYS        the Race Day Summary: each race day's races, sailors and finishes
+    LEADERS     the Leading Sailors: the top few on Average Points (3, or as many as wanted)
+
+The last three are the parts of the text report (Report (simple text)); only the Leading
+Sailors has an option, how many.
 
 A definition is not tied to one competition: the same one makes a report for any of the club's
 competitions. The club keeps them in its reports folder (storage/report_store.py).
@@ -19,9 +27,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .results import AVERAGE_POINTS, best_of, summary
+
 RACE_DAY, CURRENT, FINAL = "raceday", "current", "final"
-KINDS = (RACE_DAY, CURRENT, FINAL)
-KIND_TITLES = {RACE_DAY: "Race day results", CURRENT: "Current results", FINAL: "Final results"}
+SUMMARY, DAYS, LEADERS = "summary", "racedays", "leaders"
+KINDS = (RACE_DAY, CURRENT, FINAL, SUMMARY, DAYS, LEADERS)
+KIND_TITLES = {RACE_DAY: "Race day results", CURRENT: AVERAGE_POINTS, FINAL: "Best of N Races",
+               SUMMARY: "Competition Summary", DAYS: "Race Day Summary",
+               LEADERS: "Leading Sailors"}
+FIXED = (SUMMARY, DAYS)                     # the kinds with no options
+TOP = 3                                     # LEADERS: how many, to begin with
 
 BY_RANK, BY_SAIL, BY_NAME = "rank", "sail", "name"
 ORDERS = (BY_RANK, BY_SAIL, BY_NAME)
@@ -41,6 +56,7 @@ class Section:
     totals_only: bool = True    # CURRENT, FINAL: leave out the race days
     races: int | None = None    # FINAL: races counted, in place of the competition's
     day: str = LATEST           # RACE_DAY: which race day
+    top: int = TOP              # LEADERS: the top this many places
 
     def __post_init__(self):
         if self.kind not in KINDS:
@@ -50,20 +66,24 @@ class Section:
         if self.races is not None and (isinstance(self.races, bool)
                                        or not isinstance(self.races, int) or self.races < 1):
             raise ValueError("The races counted must be a whole number, 1 or more.")
+        if isinstance(self.top, bool) or not isinstance(self.top, int) or self.top < 1:
+            raise ValueError("The number of leading sailors must be a whole number, 1 or more.")
         if self.day != LATEST:
             raise ValueError(f"Unknown race day '{self.day}': it should be latest.")
 
     @property
     def label(self) -> str:
-        """What the section is, in a list: 'Current results (by name, totals only)'."""
+        """What the section is, in a list: 'Average Points (Summary), by name'."""
         if self.kind == RACE_DAY:
             return f"{KIND_TITLES[RACE_DAY]} (latest{', with names' if self.names else ''})"
-        details = [] if self.order == BY_RANK else [f"by {ORDER_TITLES[self.order]}"]
-        if self.kind == FINAL and self.races:
-            details.insert(0, f"best {self.races} races")
+        if self.kind in FIXED:
+            return KIND_TITLES[self.kind]
+        if self.kind == LEADERS:
+            return f"{KIND_TITLES[LEADERS]} (top {self.top})"
+        title = best_of(self.races) if self.kind == FINAL and self.races else KIND_TITLES[self.kind]
         if self.totals_only:
-            details.append("totals only")
-        return KIND_TITLES[self.kind] + (f" ({', '.join(details)})" if details else "")
+            title = summary(title)
+        return title if self.order == BY_RANK else f"{title}, by {ORDER_TITLES[self.order]}"
 
 
 @dataclass
@@ -72,6 +92,7 @@ class ReportDefinition:
     title: str = ""
     date: str = DATE_TODAY
     sections: list[Section] = field(default_factory=list)
+    landscape: bool = False     # the pages turned sideways, for wide tables
 
     def __post_init__(self):
         self.name = (self.name or "").strip()

@@ -6,8 +6,8 @@
 results_for(race_count) gives every boat's results with that many races counted (None: the
 competition's own; CompetitionWindow._results). A notice has the club's title (and logo), the
 competition's title and year, the report's title and date, then a section for each of the
-definition's (model/report_definition.py): a title, a note and a table of text cells, ready to
-lay out on a page (notice_pdf.py) or as text.
+definition's (model/report_definition.py): a title, a note and a table of text cells (a table
+with blank headings has no heading row), ready to lay out on a page (notice_pdf.py) or as text.
 """
 
 from __future__ import annotations
@@ -20,10 +20,13 @@ from typing import Callable
 from ..model.competition import Competition
 from ..model.race_day import RaceDay
 from ..model.report_definition import (BY_NAME, BY_RANK, BY_SAIL, CURRENT, DATE_LATEST_RACE_DAY,
-                                       FINAL, ORDER_TITLES, RACE_DAY, ReportDefinition, Section)
-from ..model.results import FINAL as FINAL_TABLE, Results
+                                       DAYS, FINAL, KIND_TITLES, LEADERS, ORDER_TITLES, RACE_DAY,
+                                       SUMMARY, ReportDefinition, Section)
+from ..model.results import AVERAGE_POINTS, Results, best_of, summary
+from ..model.summary import CompetitionSummary
 from ..model.sail_entry import SailResolver
 from ..model.sail_number import sort_key
+from .report import NOT_A_CLUB_SAILOR, competition_summary
 from .results_table import day_dates, results_note, total_columns, total_values
 from .scoring import current_results, final_results
 
@@ -55,12 +58,16 @@ class Notice:
     date: str                                   # as it is to be shown: '1 December 2026'
     sections: list[NoticeSection] = field(default_factory=list)
     logo: Path | None = None                    # the club's logo file (None: no logo)
+    landscape: bool = False                     # the page turned sideways
 
 
 def build_notice(definition: ReportDefinition, competition: Competition,
                  results_for: Callable[[int | None], Results], *, club_title: str,
                  resolver: SailResolver | None = None, logo: Path | None = None,
+                 class_names: list[str] | None = None,
                  today: datetime.date | None = None) -> Notice:
+    """class_names: the competition's classes by their full names, for the Competition Summary
+    (default: as stored)."""
     today = today or datetime.date.today()
     latest = latest_race_day(competition)
     date = latest.date if definition.date == DATE_LATEST_RACE_DAY and latest and latest.date \
@@ -72,15 +79,28 @@ def build_notice(definition: ReportDefinition, competition: Competition,
             computed[race_count] = results_for(race_count)
         return computed[race_count]
 
+    summaries: list[CompetitionSummary] = []
+
+    def summary_of() -> CompetitionSummary:             # worked out once, if wanted
+        if not summaries:
+            summaries.append(competition_summary(competition, results(None), class_names))
+        return summaries[0]
+
     sections = []
     for section in definition.sections:
         if section.kind == RACE_DAY:
             sections.append(race_day_section(latest, section, resolver))
+        elif section.kind == SUMMARY:
+            sections.append(competition_summary_section(summary_of()))
+        elif section.kind == DAYS:
+            sections.append(race_day_summary_section(summary_of()))
+        elif section.kind == LEADERS:
+            sections.append(leaders_section(current_results(results(None)), section.top))
         else:
             races = section.races if section.kind == FINAL else None
             sections.append(results_section(results(races), section))
     return Notice(club_title, competition.title, competition.year, definition.page_title,
-                  f"{date.day} {date:%B %Y}", sections, logo)
+                  f"{date.day} {date:%B %Y}", sections, logo, definition.landscape)
 
 
 def latest_race_day(competition: Competition) -> RaceDay | None:
@@ -112,14 +132,47 @@ def race_day_section(day: RaceDay | None, section: Section,
     return NoticeSection(day.label, cells=cells, empty="No results entered for this race day.")
 
 
+def competition_summary_section(s: CompetitionSummary) -> NoticeSection:
+    """The figures of the text report's top part, as a table without headings."""
+    rows = [["Race days", f"{len(s.days)} (of {s.max_race_days})"],
+            ["Races sailed", f"{s.races_sailed} (of {s.races} in the tables)"],
+            ["Finishes", str(s.finishes)],
+            ["Competitors", f"{s.competitors} different sailors"]]
+    for boat_class in sorted(s.by_class, key=lambda c: (c == "", c.upper())):
+        rows.append([f"    {boat_class or NOT_A_CLUB_SAILOR}", str(s.by_class[boat_class])])
+    if s.qualified is not None:
+        rows.append(["Qualified", f"{s.qualified} with {s.race_count} races or more "
+                                  f"(in {best_of(s.race_count)})"])
+    return NoticeSection(KIND_TITLES[SUMMARY], cells=TableCells(["", ""], ["", ""],
+                                                                [False, False], rows))
+
+
+def race_day_summary_section(s: CompetitionSummary) -> NoticeSection:
+    rows = [[d.name, str(d.races_sailed), str(d.boats), str(d.finishes)] for d in s.days]
+    return NoticeSection(KIND_TITLES[DAYS], empty="No race days yet.", cells=TableCells(
+        [""] * 4, ["Race day", "Races", "Sailors", "Finishes"], [False, True, True, True], rows))
+
+
+def leaders_section(current: Results, top: int) -> NoticeSection:
+    """The top places on Average Points (more sailors than top if they tie for the last)."""
+    rows = [[str(place), r.sail_numbers, r.boat_class, r.name, f"{float(r.average):.2f}",
+             str(r.races)]
+            for place, r in zip(current.places(), current.competitors) if place <= top]
+    return NoticeSection(KIND_TITLES[LEADERS], f"The top {top} on {AVERAGE_POINTS} "
+                         "(average points per race).", empty="No results yet.",
+                         cells=TableCells([""] * 6, ["Place", "Sail numbers", "Class", "Name",
+                                                     "Average", "Races"],
+                                          [True, False, False, False, True, True], rows))
+
+
 def results_section(all_results: Results, section: Section) -> NoticeSection:
     results = current_results(all_results) if section.kind == CURRENT \
         else final_results(all_results)
     note = results_note(results)
     if section.order != BY_RANK:
         note = f"{note} In {ORDER_TITLES[section.order]} order.".strip()
-    return NoticeSection(table_title(results), note,
-                         table_cells(results, section.totals_only, section.order))
+    title = summary(results.title) if section.totals_only else results.title
+    return NoticeSection(title, note, table_cells(results, section.totals_only, section.order))
 
 
 def table_cells(results: Results, totals_only: bool = True, order: str = BY_RANK) -> TableCells:
@@ -144,13 +197,6 @@ def table_cells(results: Results, totals_only: bool = True, order: str = BY_RANK
         rows.append([str(place), r.sail_numbers, r.name] + days
                     + [values[column_id] for column_id, _, _ in totals])
     return TableCells(groups, headings, numeric, rows)
-
-
-def table_title(results: Results) -> str:
-    """'Current results', or 'Final results (best 4 races)'."""
-    if results.table == FINAL_TABLE and results.race_count:
-        return f"{results.title} (best {results.race_count} races)"
-    return results.title
 
 
 def competition_heading(notice: Notice) -> str:
@@ -192,7 +238,8 @@ def _text_table(cells: TableCells) -> list[str]:
     if any(cells.groups):
         lines.append(line([group if group != _previous(cells.groups, i) else ""
                            for i, group in enumerate(cells.groups)], left=True))
-    lines.append(line(cells.headings))
+    if any(cells.headings):                 # a table of figures has none
+        lines.append(line(cells.headings))
     lines += [line(row) for row in cells.rows]
     return lines
 

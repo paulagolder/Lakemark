@@ -1,13 +1,16 @@
 """report_store.py - read and write the club's report definitions, one file each in its reports
 folder (Club.reports_folder: RMBC/reports/Weekly_notice.xml, say):
 
-    <report name="Weekly notice" title="Results" date="today">
+    <report name="Weekly notice" title="Results" date="today" page="portrait">
       <raceday which="latest" names="yes" />
       <current order="rank" totalsonly="yes" />
       <final order="name" totalsonly="no" races="20" />
+      <summary />
+      <racedays />
+      <leaders top="3" />
     </report>
 
-The sections are the elements in order; races on <final> is left out to count the
+page is portrait or landscape (left out: portrait). The sections are the elements in order; races on <final> is left out to count the
 competition's races counted. The file is named after the report (safe_file_name), but its name
 is the one inside it. Deleting a report renames its file to '<name>.deleted', so nothing is lost.
 """
@@ -20,19 +23,26 @@ import xml.etree.ElementTree as ET  # nosec B405
 from pathlib import Path
 
 from ..model.competition import safe_file_name
-from ..model.report_definition import FINAL, KINDS, RACE_DAY, ReportDefinition, Section
+from ..model.report_definition import (FINAL, FIXED, KINDS, LEADERS, RACE_DAY, TOP,
+                                       ReportDefinition, Section)
 from .errors import StorageError
 from .xml_file import parse_xml, write_xml
 
 SUFFIX = ".xml"
+PORTRAIT, LANDSCAPE = "portrait", "landscape"
 
 
 def report_to_xml(definition: ReportDefinition) -> ET.Element:
     root = ET.Element("report", {"name": definition.name, "title": definition.title,
-                                 "date": definition.date})
+                                 "date": definition.date,
+                                 "page": LANDSCAPE if definition.landscape else PORTRAIT})
     for section in definition.sections:
         if section.kind == RACE_DAY:
             attrs = {"which": section.day, "names": _yes(section.names)}
+        elif section.kind in FIXED:
+            attrs = {}
+        elif section.kind == LEADERS:
+            attrs = {"top": str(section.top)}
         else:
             attrs = {"order": section.order, "totalsonly": _yes(section.totals_only)}
             if section.kind == FINAL and section.races:
@@ -50,16 +60,22 @@ def report_from_xml(root: ET.Element, name: str = "The report file") -> ReportDe
             raise StorageError(f"{name}, table {number}: unknown kind of table <{el.tag}>.")
         try:
             races = el.get("races", "").strip()
+            top = el.get("top", "").strip()
             sections.append(Section(el.tag, names=_bool(el.get("names"), True),
                                     order=el.get("order", "rank").strip(),
                                     totals_only=_bool(el.get("totalsonly"), True),
                                     races=int(races) if races else None,
-                                    day=el.get("which", "latest").strip()))
+                                    day=el.get("which", "latest").strip(),
+                                    top=int(top) if top else TOP))
         except ValueError as exc:
             raise StorageError(f"{name}, table {number}: {exc}") from exc
+    page = root.get("page", PORTRAIT).strip().lower() or PORTRAIT
+    if page not in (PORTRAIT, LANDSCAPE):
+        raise StorageError(f"{name}: page should be portrait or landscape, not '{page}'.")
     try:
         return ReportDefinition(root.get("name", ""), root.get("title", ""),
-                                root.get("date", "today").strip(), sections)
+                                root.get("date", "today").strip(), sections,
+                                landscape=page == LANDSCAPE)
     except ValueError as exc:
         raise StorageError(f"{name}: {exc}") from exc
 

@@ -2,15 +2,16 @@
 
 Worked out by services/scoring.py. A competitor is a club sailor, whichever of their boats (sail
 numbers, in any of the classes) they sailed; a sail number that is not a club sailor's is a
-competitor of its own. There are two tables:
+competitor of its own. There are two tables, by their titles (Results.title):
 
-    CURRENT   every boat, ranked by its average points per race sailed, however many races
+    CURRENT   Average Points: every boat, ranked by its average points per race sailed, however many races
               it has sailed. Fair enough during the season, when not everyone can make every
               race day.
-    FINAL     only the boats that have sailed the qualifying number of races (the competition's
+    FINAL     Best of 30 Races (say): only the boats that have sailed the qualifying number of races (the competition's
               race_count), ranked by the points from their best race_count races.
 
-ALL is every boat ranked by its points, the table the other two are made from.
+ALL is every boat ranked by its points, the table the other two are made from. Either table
+with its totals only (no race days) is its Summary: 'Average Points (Summary)'.
 """
 
 from __future__ import annotations
@@ -23,7 +24,18 @@ ALL = "all"
 CURRENT = "current"
 FINAL = "final"
 
-TITLES = {ALL: "Results", CURRENT: "Current results", FINAL: "Final results"}
+AVERAGE_POINTS = "Average Points"
+SUMMARY = "Summary"
+
+
+def best_of(race_count: int | None) -> str:
+    """The FINAL table's title: 'Best of 30 Races' ('Total Points' when every race counts)."""
+    return f"Best of {race_count} Races" if race_count else "Total Points"
+
+
+def summary(title: str) -> str:
+    """'Average Points (Summary)': the table with its totals only."""
+    return f"{title} ({SUMMARY})"
 
 
 @dataclass
@@ -68,7 +80,10 @@ class Results:
 
     @property
     def title(self) -> str:
-        return TITLES[self.table]
+        """'Average Points', 'Best of 30 Races' or 'Results'."""
+        if self.table == CURRENT:
+            return AVERAGE_POINTS
+        return best_of(self.race_count) if self.table == FINAL else "Results"
 
     def score(self, result: CompetitorResult) -> int | Fraction:
         """What the table is ranked by (fewer is better): average points, or points."""

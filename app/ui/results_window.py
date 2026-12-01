@@ -37,7 +37,7 @@ class ResultsWindow(tk.Toplevel):
         self.html_folder = html_folder
         self.club_title = club_title
         self.logo = logo
-        self.title(f"{title} - {results.title.lower()}")
+        self.title(f"{title} - {results.title}")
         self.geometry("880x480")
         self.minsize(500, 300)
 
@@ -47,7 +47,7 @@ class ResultsWindow(tk.Toplevel):
         if html_folder is not None:
             ttk.Button(header, text="Export HTML", command=self.export_html).pack(
                 side="right", padx=(0, 4))
-        ttk.Label(header, text=f"{title} - {results.title.lower()}",
+        ttk.Label(header, text=f"{title} - {results.title}",
                   font=("TkDefaultFont", 16, "bold")).pack(anchor="w")
         ttk.Label(header, text=" ".join(filter(None, [results_note(results), "Click a heading to sort."])),
                   foreground="gray40", wraplength=760, justify="left").pack(anchor="w")

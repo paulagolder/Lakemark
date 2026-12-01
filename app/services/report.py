@@ -4,7 +4,7 @@
 
 The summary gives the number of race days, races and finishes, how many different sailors have
 taken part (in each class), each race day's figures, how many boats have sailed enough races
-for the final results, and the leading boats in the current results.
+for Best of N Races, and the leading boats on Average Points.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import datetime
 
 from ..model.competition import Competition
 from ..model.limits import MAX_RACE_DAYS
-from ..model.results import Results
+from ..model.results import AVERAGE_POINTS, Results, best_of
 from ..model.summary import CompetitionSummary, DaySummary, Leader
 from .scoring import current_results, final_results
 
@@ -61,7 +61,7 @@ def summary_text(summary: CompetitionSummary, generated: datetime.datetime | Non
         lines.append(f"    {boat_class or NOT_A_CLUB_SAILOR}: {summary.by_class[boat_class]}")
     if summary.qualified is not None:
         lines.append(f"Qualified:    {summary.qualified} with {summary.race_count} races or more "
-                     "(in the final results)")
+                     f"(in {best_of(summary.race_count)})")
 
     if summary.days:
         width = max(len("Race day"), *(len(d.name) for d in summary.days))
@@ -72,7 +72,7 @@ def summary_text(summary: CompetitionSummary, generated: datetime.datetime | Non
         lines += ["", "No race days yet."]
 
     if summary.leaders:
-        lines += ["", "Leading the current results (average points per race):"]
+        lines += ["", f"Leading on {AVERAGE_POINTS} (average points per race):"]
         for leader in summary.leaders:
             who = " ".join(p for p in (leader.sail_number, f"({leader.boat_class})"
                                        if leader.boat_class else "", leader.name) if p)

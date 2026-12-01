@@ -4,8 +4,8 @@ Every table has Place, Sail numbers (every boat the sailor sailed, in any class)
 columns per race day (Heats: the races sailed that day, and Points) under "Race" and the day's
 date, then the totals for its kind:
 
-    Current results   Races, Points (all races), Average (points per race)
-    Final results     Heats and Points under "All races", then under "Best 20" (if only the
+    Average Points    Races, Points (all races), Average (points per race)
+    Best of 20 Races  Heats and Points under "All races", then under "Best 20" (if only the
                       best 20 count; otherwise just Races, Points)
 
 Like a race day's two columns, the final table's grouped totals share a heading (the group).
@@ -13,7 +13,7 @@ Like a race day's two columns, the final table's grouped totals share a heading 
 
 from __future__ import annotations
 
-from ..model.results import ALL, CURRENT, FINAL, CompetitorResult, Results
+from ..model.results import ALL, CURRENT, FINAL, CompetitorResult, Results, best_of
 
 
 def total_columns(results: Results) -> list[tuple[str, str, str]]:
@@ -58,7 +58,8 @@ def results_note(results: Results) -> str:
     if results.table == CURRENT:
         note.append("Ranked by average points per race sailed, however many races.")
         if results.race_count:
-            note.append(f"Final results will count each boat's best {results.race_count} races.")
+            note.append(f"{best_of(results.race_count)} counts each boat's best "
+                        f"{results.race_count}.")
     elif results.table == FINAL and results.race_count:
         note.append(f"Only sailors who have sailed {results.race_count} races or more, ranked by "
                     f"their best {results.race_count}.")

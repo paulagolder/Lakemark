@@ -95,7 +95,7 @@ class ResultsHtmlTests(unittest.TestCase):
     def test_page_contents(self):
         page = results_html(RESULTS, **RESULTS_PAGE)
         self.assertIn("<h1>DF95 2026</h1>", page)
-        self.assertIn("<h2>Final results at 16 October 2026</h2>", page)
+        self.assertIn("<h2>Best of 2 Races at 16 October 2026</h2>", page)
         self.assertIn('<th rowspan="2">Name</th>'
                       '<th colspan="2" class="day">Race<br>05-9</th>'
                       '<th colspan="2" class="day">Race<br>Day 2</th>'     # no date: its name
@@ -115,7 +115,7 @@ class ResultsHtmlTests(unittest.TestCase):
     def test_current_results_show_the_average(self):
         current = Results(RESULTS.day_names, 2, RESULTS.competitors[:2], CURRENT)
         page = results_html(current, **RESULTS_PAGE)
-        self.assertIn("<h2>Current results at 16 October 2026</h2>", page)
+        self.assertIn("<h2>Average Points at 16 October 2026</h2>", page)
         self.assertIn('<th rowspan="2">Races</th><th rowspan="2">Points</th>'
                       '<th rowspan="2">Average</th></tr>', page)
         self.assertIn('<td class="num">2</td><td class="num">5</td><td class="points">2.50</td>', page)
@@ -136,6 +136,7 @@ class ResultsHtmlTests(unittest.TestCase):
                       '<th class="sub">Heats</th><th class="sub">Points</th></tr></thead>', page)
         self.assertNotIn("Race<br>", page)
         self.assertIn('<td>Ann &lt;Smith&gt;</td><td class="heats">1</td>', page)   # totals next
+        self.assertIn("(Summary) at 16 October 2026</h2>", page)
         current = results_html(Results(["Day 1"], 2, RESULTS.competitors, CURRENT),
                                abridged=True, **RESULTS_PAGE)
         self.assertIn("<thead><tr><th>Place</th>", current)          # one heading row

@@ -24,7 +24,7 @@ import re
 from pathlib import Path
 
 from ..model.race_day import RaceDay
-from ..model.results import ALL, Results
+from ..model.results import ALL, Results, summary
 from ..model.sail_entry import SailResolver
 from ..storage.errors import StorageError
 from .results_table import day_dates, results_note, total_columns, total_groups, total_values
@@ -144,7 +144,8 @@ def results_html(results: Results, *, club_title: str, competition_title: str,
         columns = 3 + 2 * len(dates) + len(totals)
         rows.append(f'<tr><td colspan="{columns}">No results yet.</td></tr>')
     table = f"<thead>{head}</thead>\n<tbody>\n" + "\n".join(rows) + "\n</tbody>"
-    title = f"{results.title} at {generated.day} {generated:%B %Y}"   # which day's table it is
+    shown = summary(results.title) if abridged else results.title
+    title = f"{shown} at {generated.day} {generated:%B %Y}"            # which day's table it is
     note = results_note(results)
     return _page(f"{competition_title} - {title}", competition_title, e(title),
                  f'<p class="note">{e(note)}</p>' if note else "", table, club_title, logo,

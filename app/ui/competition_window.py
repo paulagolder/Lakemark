@@ -4,11 +4,11 @@
 
 Pick a race day from the list, and enter or edit its results; clicking the selected race day
 again unselects it, leaving none selected. Every change is saved to the competition file as
-soon as the race day window is saved. The Results button offers the
-current results (every boat, by average points per race), the final results (only boats
-that have sailed the competition's races counted, by points; needs races counted to be set),
-the final results for another number of races (asked for; to see how they would look),
-and exports either as an abridged web page: the totals only, without the race days.
+soon as the race day window is saved. The Results button offers Average Points (every boat, by
+average points per race), Best of N Races (only boats that have sailed the competition's races
+counted, N, by their best N; needs races counted to be set), Best of N Races for another N
+(asked for; to see how it would look), and exports either's Summary as a web page: the totals
+only, without the race days.
 Report gives a short text summary of the competition (simple text), or makes one of the club's
 saved reports for the notice board as an A4 PDF; Report designer... makes and changes them.
 """
@@ -27,9 +27,10 @@ from ..model.limits import MAX_RACE_DAYS
 from ..model.member_list import MemberList
 from ..model.race_day import RaceDay, default_races
 from ..model.report_definition import ReportDefinition
+from ..model.results import AVERAGE_POINTS, best_of, summary
 from ..services.html_export import export_results_html
 from ..services.notice import build_notice
-from ..services.notice_pdf import write_notice_pdf
+from ..services.notice_pdf import notice_pdf, write_pdf
 from ..services.race_day_import import ImportRefused, plan_import, source_text
 from ..services.report import competition_summary, summary_text
 from ..services.scoring import competition_results, current_results, final_results
@@ -84,14 +85,15 @@ class CompetitionWindow(tk.Toplevel):
         ttk.Button(header, text="Close", command=self.close).pack(side="right", padx=(4, 0))
         self.results_button = ttk.Menubutton(header, text="Results")
         self.results_menu = tk.Menu(self.results_button, tearoff=False)
-        self.results_menu.add_command(label="Current results (average points per race)",
+        self.results_menu.add_command(label=f"{AVERAGE_POINTS} (every sailor, by points per race)",
                                       command=lambda: self.show_results(final=False))
-        self.results_menu.add_command(label="Final results", command=lambda: self.show_results(final=True))
-        self.results_menu.add_command(label="Final results (n races)...", command=self.show_results_for)
+        self.results_menu.add_command(label="Best of N Races", command=lambda: self.show_results(final=True))
+        self.results_menu.add_command(label="Best of N Races (choose N)...",
+                                      command=self.show_results_for)
         self.results_menu.add_separator()
-        self.results_menu.add_command(label="Export abridged current results (HTML, totals only)",
+        self.results_menu.add_command(label=f"Export {summary(AVERAGE_POINTS)} as a web page",
                                       command=lambda: self.export_abridged(final=False))
-        self.results_menu.add_command(label="Export abridged final results (HTML, totals only)",
+        self.results_menu.add_command(label="Export Best of N Races (Summary) as a web page",
                                       command=lambda: self.export_abridged(final=True))
         self.results_button["menu"] = self.results_menu
         self.results_button.pack(side="right", padx=(4, 0))
@@ -206,10 +208,12 @@ class CompetitionWindow(tk.Toplevel):
         self.results_button.state(["!disabled" if session.competition.race_days else "disabled"])
         count = session.competition.race_count
         self.results_menu.entryconfigure(
-            1, label=(f"Final results (sailors with {count} races or more)" if count
-                      else "Final results (set Races counted with Edit first)"),
+            1, label=(f"{best_of(count)} (sailors with {count} races or more)" if count
+                      else "Best of N Races (set Races counted with Edit first)"),
             state="normal" if count else "disabled")
-        self.results_menu.entryconfigure(5, state="normal" if count else "disabled")
+        self.results_menu.entryconfigure(
+            5, label=f"Export {summary(best_of(count) if count else 'Best of N Races')} as a web page",
+            state="normal" if count else "disabled")
         self._show_day_buttons(selected=index is not None)
         if not session.competition.race_days:
             self.status_var.set("No race days yet. Click New to add one, or Import CSV to add one "
@@ -370,11 +374,11 @@ class CompetitionWindow(tk.Toplevel):
                       club_title=self.club.title, logo=self.club.logo)
 
     def show_results_for(self) -> None:
-        """Ask how many races to count, and open the final results worked out with that number
-        in place of the competition's: only sailors with that many races, by their best that many."""
+        """Ask how many races to count, N, and open Best of N Races worked out with that number in
+        place of the competition's: only sailors with N races or more, by their best N."""
         competition = self.session.competition
         races = simpledialog.askinteger(
-            "Final results", "How many races should count (and qualify)?",
+            "Best of N Races", "How many races should count (and qualify)?",
             initialvalue=competition.race_count or 1, minvalue=1, parent=self)
         if not races:
             return
@@ -430,18 +434,34 @@ class CompetitionWindow(tk.Toplevel):
 
     def make_report(self, definition: ReportDefinition) -> None:
         """Make the report for this competition as an A4 PDF, ask where to save it and offer
-        to open it."""
+        to open it. A report too long for one page is said so first, with the tables that were
+        moved to a new page (so as not to be split)."""
         competition = self.session.competition
         notice = build_notice(definition, competition, self._results, club_title=self.club.title,
                               resolver=self.session.resolver(self._members()),
-                              logo=self.club.logo)
+                              logo=self.club.logo, class_names=self.session.class_names)
+        parent = self._designer if self._designer is not None and self._designer.winfo_exists() \
+            else self
+        try:
+            pdf = notice_pdf(notice)
+        except StorageError as exc:
+            messagebox.showerror(definition.name, str(exc), parent=parent)
+            return
+        if pdf.pages > 1:
+            moved = "\n".join(f"    {title}" for title in pdf.moved)
+            if not messagebox.askokcancel(
+                    definition.name,
+                    f"This report needs {pdf.pages} pages: it is too long for one.\n\n"
+                    + (f"These tables start on a new page, so they are not split:\n{moved}\n\n"
+                       if moved else "")
+                    + "Save it anyway? (Cancel, to change the report first: fewer tables, or "
+                      "totals only.)", icon="warning", parent=parent):
+                return
         folder = self._html_folder()
         try:
             folder.mkdir(parents=True, exist_ok=True)       # the reports' folder, to begin in
         except OSError:
             pass
-        parent = self._designer if self._designer is not None and self._designer.winfo_exists() \
-            else self
         name = f"{safe_file_name(competition.title, 'competition')}_" \
                f"{safe_file_name(definition.name, 'report')}.pdf"
         path = filedialog.asksaveasfilename(
@@ -451,7 +471,7 @@ class CompetitionWindow(tk.Toplevel):
         if not path:
             return
         try:
-            write_notice_pdf(notice, path)
+            write_pdf(pdf, path)
         except StorageError as exc:
             messagebox.showerror(definition.name, str(exc), parent=parent)
             return

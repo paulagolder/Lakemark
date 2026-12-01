@@ -161,25 +161,42 @@ sailor's is a competitor of its own. Each row has the place, the points on each 
 many races were sailed. A finish earns its place in points (row 1 = 1st =
 1 point, row 2 = 2 points ...), so fewer is better, and equal scores share a place.
 
-- **Current results**: every sailor, ranked by their average points per race sailed, however many
+- **Average Points**: every sailor, ranked by their average points per race sailed, however many
   races they have sailed. Useful during the season, when not everyone can make every race day.
-- **Final results**: only the sailors who have sailed the competition's **races counted**
-  (`racecount`) or more, ranked by the points from their best that many races. It needs races
-  counted to be set (Edit in the competitions list).
-- **Final results (n races)...**: the same, but for a number of races typed in, to see how the
-  final results would look with another number; the competition's races counted is not changed.
+- **Best of N Races**: only the sailors who have sailed the competition's **races counted**, N
+  (`racecount`), or more, ranked by the points from their best N races. It needs races counted
+  to be set (Edit in the competitions list).
+- **Best of N Races (choose N)...**: the same, but for a number of races typed in, to see how it
+  would look with another number; the competition's races counted is not changed.
+
+Either table with only its totals (no race days) is its **Summary**: *Average Points (Summary)*.
 
 Click a column heading to sort by it; click it again to reverse.
 
-**Report** offers two reports. **Report (simple text)** gives a short text summary: the number of race days, races sailed and finishes, how many
-different sailors have taken part (in each class), how many have qualified for the final results,
-each race day's figures and the leading boats in the current results.
-**Save...** writes it to a text file and **Copy** puts it on the clipboard.
-**Report (PDF)...** makes an A4 page for the club's notice board: the club's title and logo,
-the competition, a title and date of your choosing, and one or more of the tables (current
-results, final results, final results for another number of races). **Totals only** leaves out
-the race days; with them, the type gets smaller as the season goes on, so the table still fits
-across the page. It is saved as a PDF in the competition's output folder (to begin with).
+**Report** offers the reports. **Report (simple text)** gives a short text summary: the number
+of race days, races sailed and finishes, how many different sailors have taken part (in each
+class), how many have qualified for Best of N Races, each race day's figures and the leading
+sailors on Average Points. **Save...** writes it to a text file and **Copy** puts it on the
+clipboard.
+
+The club's own reports, for the notice board, follow by name: one click makes the report for the
+open competition as an A4 PDF. **Report designer...** makes and changes them. A report has a name,
+a title printed on the page, a date (the day it is made or the latest race day's), portrait or
+landscape pages (landscape for wide tables) and its tables in order, each with its options:
+
+| Table | Options |
+|---|---|
+| Race day results | the latest race day; the sailors' names or not |
+| Average Points | place, sail number or name order; the Summary (totals only) or with the race days |
+| Best of N Races | the same, and N: the competition's races counted, or a number given |
+| Competition Summary | race days, races, finishes, competitors and how many qualify |
+| Race Day Summary | each race day's races, sailors and finishes |
+| Leading Sailors | the top sailors on Average Points: how many (3 to begin with) |
+
+Each report is a file in the club's `reports` folder (`RMBC/reports/Weekly_notice.xml`), so it
+goes with the club onto a stick or in a club zip. A table that will not fit on the rest of a page
+starts a new page (it is not split), and a report of more than one page is said so before it is
+saved. Making the PDF needs fpdf2 (`requirements.txt`).
 
 ## Web pages of the results
 
@@ -319,8 +336,9 @@ there are 15, then moving to the top of the next column); **Shift+Tab** or **Up*
             sailor.py           Sailor: one club boat
             member_list.py      MemberList: the club sailors
             sail_entry.py       SailResolver: which sailor an entry ("12", "12@", "29/PAG") means; checks race days
-            results.py          Results: each competitor's races and points; the current and final tables
+            results.py          Results: each competitor's races and points; Average Points and Best of N Races
             summary.py          CompetitionSummary: the figures for the report
+            report_definition.py  ReportDefinition: a report for the notice board, and its tables
         storage/                reading and writing files
             errors.py           StorageError, with a message that can be shown to the user
             xml_file.py         writes a file safely, keeping a .bak
@@ -331,12 +349,15 @@ there are 15, then moving to the top of the next column); **Shift+Tab** or **Up*
             member_store.py     a club's sailors, RMBCSail.xml
             boat_class_store.py a club's boat classes, RMBCClasses.xml
             settings_store.py   Settings: the data folder and properties.xml
+            report_store.py     a club's reports, one file each in its reports folder
         services/               working with the model (no screen)
             session.py          an open file: every change is saved at once, and undone if saving fails
-            scoring.py          works out the results over all race days, and the current and final tables
+            scoring.py          works out the results over all race days, Average Points and Best of N Races
             results_table.py    the columns and scoring note shared by the results window and page
             html_export.py      a race day, or the results, as a web page
             report.py           the text summary of a competition (Report)
+            notice.py           a report made for a competition: its heading and tables
+            notice_pdf.py       that report as an A4 PDF (fpdf2)
             race_day_import.py  Import CSV: add a race day, replace it with a later version, or refuse it
             about.py            the version, the facts Info > About shows, and the help text
         ui/                     the windows
@@ -347,8 +368,9 @@ there are 15, then moving to the top of the next column); **Shift+Tab** or **Up*
             competition_window.py  one competition: its race days and a preview
             race_day_window.py  enter or edit one race day's table
             grid_navigation.py  where Enter/Tab moves to in that table
-            results_window.py   the current or final results (Results in a competition's window)
+            results_window.py   Average Points or Best of N Races (Results in a competition's window)
             report_window.py    the text summary (Report in a competition's window)
+            report_designer.py  the Report designer: make and change the club's reports
             info_windows.py     the Info menu's Help and About windows
             browser.py          opens an exported page in the web browser
             sailors_window.py   the Club sailors window
