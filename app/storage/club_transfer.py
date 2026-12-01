@@ -5,18 +5,21 @@
 
 The zip holds the club's folder as it is (model/club.py), but for its output folder (web pages,
 PDFs and CSV files, which can be made again): its details, sailors, classes, logo and report
-definitions, and its competitions, with their backups and deleted competitions:
+definitions, and its competitions, with their backups and deleted ones:
 
     CwMBC/
         club/
             CwMBCClub.xml
             CwMBCSail.xml
             ...
+            backups/
             reports/
                 Weekly_notice.xml
+                backups/
         competitions/
             DF65_2026.cxml
             ...
+            backups/
 
 Importing puts the folder into the data folder, where the program finds it like any other club.
 A zip is only imported if it is one club's folder (with its club/<abbreviation>Club.xml) and
@@ -37,12 +40,15 @@ from ..model.club import (CLUB_FOLDER, COMPETITIONS_FOLDER, REPORTS_FOLDER, Club
                           abbreviation_problem)
 from .club_store import find_club, load_club
 from .errors import StorageError
+from .xml_file import BACKUPS_FOLDER
 
 MAX_FILES = 2_000                   # a club has a few dozen files
 MAX_BYTES = 200_000_000             # in all, unpacked; a club is well under 1 MB plus its logo
 _SKIPPED = (".tmp",)                # half-written files, never part of a club
 # The folders a zip may hold, inside the club's folder; each holds only files.
-FOLDERS = ((CLUB_FOLDER,), (CLUB_FOLDER, REPORTS_FOLDER), (COMPETITIONS_FOLDER,))
+FOLDERS = ((CLUB_FOLDER,), (CLUB_FOLDER, BACKUPS_FOLDER),
+           (CLUB_FOLDER, REPORTS_FOLDER), (CLUB_FOLDER, REPORTS_FOLDER, BACKUPS_FOLDER),
+           (COMPETITIONS_FOLDER,), (COMPETITIONS_FOLDER, BACKUPS_FOLDER))
 
 
 def export_filename(club: Club, today: datetime.date | None = None) -> str:

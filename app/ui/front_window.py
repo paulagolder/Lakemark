@@ -3,11 +3,11 @@
     window = FrontWindow(settings, club)        # club: None to start with no club chosen
     window.mainloop()
 
-The club's competition files (*.cxml, in its folder in the data folder) are listed here.
+The club's competition files (*.cxml, in its competitions folder) are listed here.
 Double-click one (or select it and click Open) to open it in its own window. Edit changes a
 competition's name, classes and so on (and its file name to match the name); New creates a
-file in the club's folder. Delete takes it off the list by renaming the file to .cxml.deleted,
-so it can be brought back.
+file in the competitions folder. Delete takes it off the list by moving the file to
+backups/<name>.cxml.deleted, so it can be brought back.
 
 Until a club is chosen the window is headed LakeMark, with LakeMark's icon, and the Club menu
 is greyed out. The File menu chooses a club from those in the data folder, makes a new club, or
@@ -313,7 +313,7 @@ class FrontWindow(tk.Tk):
         days = f" and its {count} race day{'s' if count != 1 else ''}" if count else ""
         if not messagebox.askyesno(
                 "Delete competition", f"Delete {name}{days}?\n\nIt will be taken off the "
-                f"list. The file is kept as {path.name}.deleted in case you need it back.",
+                f"list. The file is kept as backups/{path.name}.deleted in case you need it back.",
                 icon="warning", parent=self):
             return
         try:
@@ -322,7 +322,7 @@ class FrontWindow(tk.Tk):
             messagebox.showerror("Delete competition", str(exc), parent=self)
             return
         self.refresh()
-        self.status_var.set(f"Deleted {path.name} (kept as {path.name}.deleted).")
+        self.status_var.set(f"Deleted {path.name} (kept as backups/{path.name}.deleted).")
 
     def edit_sailors(self) -> None:
         SailorsWindow(self, self.club).show()

@@ -52,7 +52,7 @@ class MembersFileTests(unittest.TestCase):
         save_members(MemberList([ANN]), self.path)
         save_members(MemberList([ANN, BOB, CAT]), self.path)
         self.assertEqual(load_members(self.path).sailors, [ANN, BOB, CAT])
-        self.assertTrue(self.path.with_name("RMBCSail.xml.bak").exists())
+        self.assertTrue((self.path.parent / "backups" / "RMBCSail.xml.bak").exists())
 
     def test_bad_files(self):
         path = self.path

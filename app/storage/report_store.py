@@ -12,7 +12,8 @@ folder (Club.reports_folder: RMBC/reports/Weekly_notice.xml, say):
 
 page is portrait or landscape (left out: portrait). The sections are the elements in order; races on <final> is left out to count the
 competition's races counted. The file is named after the report (safe_file_name), but its name
-is the one inside it. Deleting a report renames its file to '<name>.deleted', so nothing is lost.
+is the one inside it. Deleting a report moves its file to backups/<name>.deleted, so nothing is
+lost; saving keeps the previous version there as <name>.bak.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from ..model.competition import safe_file_name
 from ..model.report_definition import (FINAL, FIXED, KINDS, LEADERS, RACE_DAY, TOP,
                                        ReportDefinition, Section)
 from .errors import StorageError
-from .xml_file import parse_xml, write_xml
+from .xml_file import keep_deleted, parse_xml, write_xml
 
 SUFFIX = ".xml"
 PORTRAIT, LANDSCAPE = "portrait", "landscape"
@@ -87,7 +88,7 @@ def report_path(folder, name: str) -> Path:
 
 def save_report(definition: ReportDefinition, folder, old_path=None) -> Path:
     """Write the report to its file in folder (making the folder if need be), keeping the
-    previous version as <name>.bak. old_path: the report's file before it was renamed, moved
+    previous version as backups/<name>.bak. old_path: the report's file before it was renamed, moved
     to the new name first. Returns the file. Raises StorageError."""
     path = report_path(folder, definition.name)
     if old_path is not None and Path(old_path) != path and Path(old_path).exists():
@@ -129,15 +130,9 @@ def list_reports(folder) -> tuple[list[tuple[Path, ReportDefinition]], list[str]
 
 
 def delete_report(path) -> Path:
-    """Take a report out of the list by renaming its file to '<name>.deleted' (replacing an
-    earlier one). Rename it back to bring it back. Returns the new path."""
-    path = Path(path)
-    deleted = path.with_name(path.name + ".deleted")
-    try:
-        os.replace(path, deleted)
-    except OSError as exc:
-        raise StorageError(f"Could not delete {path.name}: {exc.strerror or exc}") from exc
-    return deleted
+    """Take a report out of the list by moving its file to backups/<name>.deleted (replacing an
+    earlier one). Move it back to bring it back. Returns the new path."""
+    return keep_deleted(path)
 
 
 def _yes(value: bool) -> str:

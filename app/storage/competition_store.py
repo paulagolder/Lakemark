@@ -49,7 +49,7 @@ from ..model.competition import Competition, safe_file_name, split_list
 from ..model.race import Race, race_name
 from ..model.race_day import RaceDay
 from .errors import StorageError
-from .xml_file import parse_xml, write_xml
+from .xml_file import backup_path, deleted_path, keep_deleted, parse_xml, write_xml
 
 FORMAT_VERSION = "3"
 EXTENSION = ".cxml"            # competition files, so they stand out from the other files in the folder
@@ -182,7 +182,7 @@ def _race_day_from_table_xml(name: str, day_el: ET.Element) -> RaceDay:
 
 
 def save_competition(comp: Competition, path) -> None:
-    """Write the competition to path, keeping the previous version as '<name>.bak'.
+    """Write the competition to path, keeping the previous version as backups/<name>.bak.
 
     A failure part-way through cannot leave a half-written competition file. Raises StorageError.
     """
@@ -227,7 +227,7 @@ def update_competition_details(path, details: Competition) -> Path:
     its race days), and rename its file to match the name.
 
     Returns the new path. Refuses (StorageError) if another competition already has that
-    file name. The backup (.bak) moves with the file.
+    file name. The backup (.bak) is renamed with the file.
     """
     path = Path(path)
     comp = load_competition(path)
@@ -245,7 +245,7 @@ def update_competition_details(path, details: Competition) -> Path:
             _move(path, new_path)
         return new_path
     save_competition(renamed, new_path)
-    _move(path.with_name(path.name + ".bak"), new_path.with_name(new_path.name + ".bak"))
+    _move(backup_path(path), backup_path(new_path))
     try:
         path.unlink()
     except OSError as exc:
@@ -255,14 +255,14 @@ def update_competition_details(path, details: Competition) -> Path:
 
 
 def delete_competition(path) -> Path:
-    """Take a competition out of the list by renaming it to '<name>.deleted'.
+    """Take a competition out of the list by moving it to backups/<name>.deleted.
 
-    Nothing is lost: rename the file back to bring it back. Returns the new path.
+    Nothing is lost: move the file back (and rename it) to bring it back. Returns the new path.
     """
     path = Path(path)
-    deleted = path.with_name(path.name + ".deleted")
-    _move(path, deleted)
-    return deleted
+    if not path.exists():
+        return deleted_path(path)
+    return keep_deleted(path)
 
 
 def _move(source: Path, target: Path) -> None:

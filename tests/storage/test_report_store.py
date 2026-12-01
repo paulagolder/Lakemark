@@ -94,7 +94,7 @@ class ReportStoreTests(unittest.TestCase):
     def test_delete_keeps_the_file(self):
         path = save_report(WEEKLY, self.folder)
         deleted = delete_report(path)
-        self.assertEqual(deleted.name, "Weekly_notice.xml.deleted")
+        self.assertEqual(deleted, self.folder / "backups" / "Weekly_notice.xml.deleted")
         self.assertEqual(list_reports(self.folder), ([], []))
 
     def test_rename_moves_the_file(self):

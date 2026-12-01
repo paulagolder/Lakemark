@@ -67,7 +67,7 @@ class BoatClassesFileTests(unittest.TestCase):
         save_boat_classes(BoatClassList([IOM]), self.path)
         save_boat_classes(BoatClassList([*DEFAULT_BOAT_CLASSES, IOM]), self.path)
         self.assertEqual(load_boat_classes(self.path).classes, [*DEFAULT_BOAT_CLASSES, IOM])
-        self.assertTrue((self.path.with_name("RMBCClasses.xml.bak")).exists())
+        self.assertTrue((self.path.parent / "backups" / "RMBCClasses.xml.bak").exists())
         text = self.path.read_text(encoding="utf-8")
         self.assertIn('<boatclass key="iom" fullname="IOM" cypher="IO" symbol="!" />', text)
 

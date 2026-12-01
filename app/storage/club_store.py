@@ -34,7 +34,7 @@ from ..model.member_list import MemberList
 from .boat_class_store import save_boat_classes
 from .errors import StorageError
 from .member_store import save_members
-from .xml_file import parse_xml, write_xml
+from .xml_file import BACKUPS_FOLDER, backup_path, parse_xml, write_xml
 
 OLD_CLUB = "RMBC"                        # whose files were in the data folder before 1.05
 OLD_SAILORS_FILE = "RMBCSail.xml"
@@ -170,7 +170,8 @@ def convert_old_folder(data_dir, title: str = "", logo: Path | None = None,
                        source=None) -> Club | None:
     """Move a data folder from before 1.05 (source, by default data_dir itself) into an RMBC
     club in data_dir: RMBCSail.xml and yachtclasses.xml (as RMBCClasses.xml) into its club
-    folder, and the competitions into its competitions folder, each with its backup. The club
+    folder, and the competitions into its competitions folder, their backups and deleted
+    competitions into the backups folders. The club
     gets title, and a copy of logo.
 
     Returns the RMBC club, or None if there was nothing to move. Raises StorageError; whatever
@@ -184,12 +185,14 @@ def convert_old_folder(data_dir, title: str = "", logo: Path | None = None,
     if club is None:
         club = Club(OLD_CLUB, data_dir / OLD_CLUB, title)
         save_club(club)
-    moves = [(source / OLD_SAILORS_FILE, club.sailors_file),
-             (source / OLD_CLASSES_FILE, club.classes_file)]
-    moves = [(old.with_name(old.name + end), new.with_name(new.name + end))
-             for old, new in moves for end in ("", ".bak")]
-    moves += [(path, club.competitions_folder / path.name)
-              for path in sorted(source.glob(OLD_COMPETITIONS))]
+    moves = []
+    for old, new in ((source / OLD_SAILORS_FILE, club.sailors_file),
+                     (source / OLD_CLASSES_FILE, club.classes_file)):
+        moves += [(old, new), (old.with_name(old.name + ".bak"), backup_path(new))]
+    for path in sorted(source.glob(OLD_COMPETITIONS)):     # backups and deleted ones aside
+        folder = club.competitions_folder
+        moves.append((path, folder / BACKUPS_FOLDER / path.name
+                      if path.suffix in (".bak", ".deleted") else folder / path.name))
     for old, new in moves:
         if not old.is_file():
             continue

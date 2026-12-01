@@ -70,11 +70,11 @@ class StorageTests(unittest.TestCase):
         save_competition(comp, self.path)
         comp.race_days[0].set_table(["Race A"], [["Changed"]])
         save_competition(comp, self.path)
-        backup = self.path.with_name(self.path.name + ".bak")
+        backup = self.dir / "backups" / (self.path.name + ".bak")     # out of the way
         self.assertEqual(load_competition(backup).race_days[0].rows[0][0], "12")
         self.assertEqual(load_competition(self.path).race_days[0].rows[0][0], "Changed")
-        self.assertEqual(sorted(p.name for p in self.dir.iterdir()),
-                         [self.path.name, backup.name])
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), [self.path.name, "backups"])
+        self.assertEqual([p.name for p in backup.parent.iterdir()], [backup.name])
 
     def test_failed_save_leaves_the_original_untouched(self):
         save_competition(sample(), self.path)
@@ -279,8 +279,8 @@ class StorageTests(unittest.TestCase):
         new = update_competition_details(old, details)
         self.assertEqual(new.name, "Spring_series.cxml")
         self.assertFalse(old.exists())
-        self.assertFalse((self.dir / "DF95_2026.cxml.bak").exists())
-        self.assertTrue((self.dir / "Spring_series.cxml.bak").exists())
+        self.assertFalse((self.dir / "backups" / "DF95_2026.cxml.bak").exists())
+        self.assertTrue((self.dir / "backups" / "Spring_series.cxml.bak").exists())
         comp = load_competition(new)
         self.assertTrue(comp.same_details(details))
         self.assertEqual(len(comp.race_days), 2)
@@ -314,10 +314,18 @@ class StorageTests(unittest.TestCase):
         path = self.dir / "DF95_2026.cxml"
         save_competition(sample(), path)
         kept = delete_competition(path)
-        self.assertEqual(kept.name, "DF95_2026.cxml.deleted")
+        self.assertEqual(kept, self.dir / "backups" / "DF95_2026.cxml.deleted")
         self.assertFalse(path.exists())
         self.assertEqual(list_competitions(self.dir), [])
         self.assertEqual(len(load_competition(kept).race_days), 2)
+
+    def test_deleting_again_replaces_the_one_deleted_before(self):
+        path = self.dir / "DF95_2026.cxml"
+        save_competition(sample(), path)
+        delete_competition(path)
+        save_competition(Competition("DF95 2026", 2026, ["DF95"], race_count=4), path)
+        kept = delete_competition(path)
+        self.assertEqual(load_competition(kept).race_count, 4)
 
     def test_list_competitions(self):
         save_competition(simple("IOM", 2025), self.dir / "IOM_2025.cxml")

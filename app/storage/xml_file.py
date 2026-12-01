@@ -1,5 +1,9 @@
 """xml_file.py - reading XML files safely, and writing them without ever leaving a half-written one.
 
+Writing a file keeps its previous version in a backups folder beside it (backup_path:
+competitions/backups/DF95_2026.cxml.bak), where a deleted file goes too (deleted_path:
+competitions/backups/Old.cxml.deleted), out of the way of the files in use.
+
 parse_xml refuses a file with a <!DOCTYPE> or <!ENTITY> declaration. Those are how "XML bomb"
 attacks work (a small crafted file that expands until the computer runs out of memory), and the
 program's own files never have one. Files that are not UTF-8 (UTF-16, say, where the check could
@@ -19,6 +23,32 @@ from .errors import StorageError
 
 
 _DECLARATION = re.compile(rb"<!\s*(DOCTYPE|ENTITY)", re.IGNORECASE)
+BACKUPS_FOLDER = "backups"
+
+
+def backup_path(path) -> Path:
+    """Where a file's previous version is kept: backups/<name>.bak beside it."""
+    path = Path(path)
+    return path.parent / BACKUPS_FOLDER / (path.name + ".bak")
+
+
+def deleted_path(path) -> Path:
+    """Where a deleted file is kept: backups/<name>.deleted beside it."""
+    path = Path(path)
+    return path.parent / BACKUPS_FOLDER / (path.name + ".deleted")
+
+
+def keep_deleted(path) -> Path:
+    """Delete a file by moving it to deleted_path (replacing one deleted before). Rename it back
+    to bring it back. Returns where it went. Raises StorageError."""
+    path = Path(path)
+    deleted = deleted_path(path)
+    try:
+        deleted.parent.mkdir(exist_ok=True)
+        os.replace(path, deleted)
+    except OSError as exc:
+        raise StorageError(f"Could not delete {path.name}: {exc.strerror or exc}") from exc
+    return deleted
 
 
 def parse_xml(path) -> ET.Element:
@@ -37,7 +67,7 @@ def parse_xml(path) -> ET.Element:
 
 
 def write_xml(root: ET.Element, path: Path, make_folder: bool = False) -> None:
-    """Write root to path, keeping the previous version as '<name>.bak'.
+    """Write root to path, keeping the previous version as backups/<name>.bak (backup_path).
 
     The new file is written beside the old one first and then swapped into place, so a
     failure part-way through cannot leave a half-written file. Raises StorageError.
@@ -49,7 +79,9 @@ def write_xml(root: ET.Element, path: Path, make_folder: bool = False) -> None:
             path.parent.mkdir(parents=True, exist_ok=True)
         ET.ElementTree(root).write(tmp, encoding="utf-8", xml_declaration=True)
         if path.exists():
-            shutil.copy2(path, path.with_name(path.name + ".bak"))
+            backup = backup_path(path)
+            backup.parent.mkdir(exist_ok=True)
+            shutil.copy2(path, backup)
         os.replace(tmp, path)
     except OSError as exc:
         raise StorageError(f"Could not save {path.name}: {exc.strerror or exc}") from exc

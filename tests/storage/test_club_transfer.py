@@ -10,7 +10,7 @@ from app.model.report_definition import CURRENT, ReportDefinition, Section
 from app.model.sailor import Sailor
 from app.storage.club_store import create_club, find_club, list_clubs, set_logo
 from app.storage.club_transfer import export_club, export_filename, import_club
-from app.storage.competition_store import list_competitions, save_competition
+from app.storage.competition_store import delete_competition, list_competitions, save_competition
 from app.storage.errors import StorageError
 from app.storage.member_store import load_members, save_members
 from app.storage.report_store import list_reports, save_report
@@ -51,7 +51,7 @@ class ClubTransferTests(unittest.TestCase):
             self.assertEqual(sorted(archive.namelist()),
                              ["CwMBC/club/CwMBCClasses.xml", "CwMBC/club/CwMBCClub.xml",
                               "CwMBC/club/CwMBCLogo.png", "CwMBC/club/CwMBCSail.xml",
-                              "CwMBC/club/CwMBCSail.xml.bak",                     # backups too
+                              "CwMBC/club/backups/CwMBCSail.xml.bak",             # backups too
                               "CwMBC/competitions/DF95_2026.cxml"])
 
         club = import_club(self.theirs, self.zip)
@@ -72,6 +72,26 @@ class ClubTransferTests(unittest.TestCase):
         club = import_club(self.theirs, self.zip)
         reports, problems = list_reports(club.reports_folder)
         self.assertEqual(([d.name for _, d in reports], problems), (["Weekly notice"], []))
+
+    def test_backups_and_deleted_go_with_the_club(self):
+        competition = self.club.competitions_folder / "Old_2025.cxml"
+        save_competition(Competition("Old 2025", 2025, ["df95"]), competition)
+        save_competition(Competition("Old 2025", 2025, ["df95"], race_count=3), competition)
+        delete_competition(competition)
+        report = ReportDefinition("Weekly notice", sections=[Section(CURRENT)])
+        save_report(report, self.club.reports_folder)
+        save_report(report, self.club.reports_folder)                     # a backup
+        export_club(self.club, self.zip)
+        with zipfile.ZipFile(self.zip) as archive:
+            names = set(archive.namelist())
+        for name in ("CwMBC/competitions/backups/Old_2025.cxml.bak",
+                     "CwMBC/competitions/backups/Old_2025.cxml.deleted",
+                     "CwMBC/club/reports/backups/Weekly_notice.xml.bak"):
+            self.assertIn(name, names)
+        club = import_club(self.theirs, self.zip)
+        self.assertTrue((club.competitions_folder / "backups" / "Old_2025.cxml.deleted").is_file())
+        self.assertEqual([c.name for _, c, _ in list_competitions(club.competitions_folder)],
+                         ["DF95 2026"])                                   # not the deleted one
 
     def test_beside_other_clubs(self):
         create_club(self.theirs, "RMBC")

@@ -59,7 +59,7 @@ def members_to_xml(members: MemberList) -> ET.Element:
 
 
 def save_members(members: MemberList, path) -> None:
-    """Write the sailors to path, keeping the previous version as <name>.bak.
+    """Write the sailors to path, keeping the previous version as backups/<name>.bak.
 
     Like competition files, it is written beside the old file and then swapped into place.
     Raises StorageError.

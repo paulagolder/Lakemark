@@ -143,9 +143,13 @@ class ConvertOldFolderTests(unittest.TestCase):
         self.assertFalse(has_old_files(self.dir))
         self.assertEqual(sorted(p.name for p in club.club_folder.iterdir()),
                          ["RMBCClasses.xml", "RMBCClub.xml", "RMBCLogo.png", "RMBCSail.xml",
-                          "RMBCSail.xml.bak"])
+                          "backups"])
+        self.assertEqual([p.name for p in (club.club_folder / "backups").iterdir()],
+                         ["RMBCSail.xml.bak"])
         self.assertEqual(sorted(p.name for p in club.competitions_folder.iterdir()),
-                         ["DF95_2026.cxml", "DF95_2026.cxml.bak", "Old.cxml.deleted"])
+                         ["DF95_2026.cxml", "backups"])
+        self.assertEqual(sorted(p.name for p in (club.competitions_folder / "backups").iterdir()),
+                         ["DF95_2026.cxml.bak", "Old.cxml.deleted"])
         self.assertEqual(sorted(p.name for p in self.dir.iterdir() if p.is_file()),
                          ["logo.png", "notes.txt", "properties.xml"])     # left where they were
         self.assertEqual(load_members(club.sailors_file).sailors[0].name, "Ann Smith")

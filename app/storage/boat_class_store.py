@@ -47,7 +47,7 @@ def boat_classes_to_xml(classes: BoatClassList) -> ET.Element:
 
 
 def save_boat_classes(classes: BoatClassList, path) -> None:
-    """Write the classes to path, keeping the previous version as <name>.bak.
+    """Write the classes to path, keeping the previous version as backups/<name>.bak.
 
     Raises StorageError.
     """
