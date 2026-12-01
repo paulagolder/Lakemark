@@ -134,7 +134,7 @@ on Debian/Ubuntu install `python3-tk`), and fpdf2 for Report (PDF):
 
     python main.py                   # opens the default club, in ~/Documents/LakeMark/system
     python main.py --club CwMBC      # opens another club
-    python main.py --version         # LakeMark 1.17 (30 November 2026)
+    python main.py --version         # LakeMark 1.18 (1 December 2026)
     python main.py --data FOLDER     # uses another data folder
 
 ## Entering sail numbers
