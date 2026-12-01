@@ -54,7 +54,7 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from ..model.club import (CLUB_FOLDER, COMPETITIONS_FOLDER, REPORTS_FOLDER, Club,
+from ..model.club import (CLUB_FOLDER, COMPETITIONS_FOLDER, OUTPUT_FOLDER, REPORTS_FOLDER, Club,
                           abbreviation_problem)
 from .club_store import find_club, load_club
 from .errors import StorageError
@@ -202,6 +202,8 @@ def import_club(data_dir, path) -> Club:
                     place.parent.mkdir(parents=True, exist_ok=True)
                     with archive.open(member) as source, open(place, "wb") as copy:
                         shutil.copyfileobj(source, copy)
+                for inside in (COMPETITIONS_FOLDER, OUTPUT_FOLDER):  # every club has them
+                    (folder / inside).mkdir(exist_ok=True)
                 os.replace(folder, target)
     except zipfile.BadZipFile:
         raise StorageError(f"{path.name} is not a zip file.") from None
