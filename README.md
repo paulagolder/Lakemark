@@ -56,7 +56,8 @@ each in a single folder, with the exports in `~/Documents/LakeMark/output`. The 
 starts it moves them to the layout above (`app/storage/upgrade.py`): it saves each club as it was
 as a zip file in `backups/` (`RMBC_before_2.0.zip`), imports it from there, moves the club's
 exports into its `output` folder, copies `properties.xml` up, and renames the old folder
-`system (before 2.0)`. Nothing is deleted. A club that cannot be moved (a folder with its name is
+`system (before 2.0)`. What is left in the old `output` folder (exports that belong to no club)
+goes into `backups/output (before 2.0)`. Nothing is deleted. A club that cannot be moved (a folder with its name is
 already there) is reported and left; the next start finishes the move. `lakemark --upgrade` does
 the move without opening a window. What was done is written to `backups/upgrade to 2.0.txt`.
 Older versions cannot read the new layout, so update every copy (the computer, the stick, any

@@ -39,8 +39,9 @@ A stick from LakeMark 1.x
 Before version 2.0 the clubs were all in a folder called system, with the exports in output.
 The first time LakeMark 2.0 starts, it moves them to the layout above. It saves each club as
 it was in backups\ first, and keeps the old folder, renamed "system (before 2.0)", so nothing
-is lost. Older versions of LakeMark cannot read the new layout: update every copy (the stick,
-and any computer it was installed on) to 2.0.
+is lost. Each club's exports move into its own output folder, and anything left in the old
+output folder goes into backups\ as "output (before 2.0)". Older versions of LakeMark cannot
+read the new layout: update every copy (the stick, and any computer it was installed on) to 2.0.
 
 Installing on a Windows computer
 --------------------------------

@@ -15,6 +15,8 @@ files are never changed or deleted: they are copied. Then:
 
     the club's exports move from output/RMBC/ into RMBC/output/ (only from the usual output
     folder, beside the system folder: an output folder set somewhere else is left as it is);
+    what is then left in that output folder (belonging to no club) moves into the backups folder
+    as 'output (before 2.0)';
     properties.xml is copied up into the data folder;
     files from before 1.05 left in the system folder become an RMBC club (convert_old_folder);
     the system folder is renamed 'system (before 2.0)', with anything else in it (notes, say).
@@ -43,6 +45,7 @@ from .settings_store import (OLD_SYSTEM_FOLDER, PROPERTIES_FILE, RMBC_LOGO_FILE,
 from .xml_file import BACKUPS_FOLDER, parse_xml
 
 KEPT_AS = f"{OLD_SYSTEM_FOLDER} (before 2.0)"   # the old system folder, once everything is moved
+OLD_OUTPUT_KEPT_AS = "output (before 2.0)"      # in backups: what is left of the old output folder
 LOG_FILE = "upgrade to 2.0.txt"
 
 
@@ -103,6 +106,8 @@ def upgrade(data_dir, today: datetime.date | None = None) -> UpgradeResult | Non
     _convert_oldest(system, data_dir, result)
     if not result.problems:
         result.old_folder = _keep_old_folder(system, result)
+        if moving_output:
+            _put_away_old_output(output, backups, result)
     else:
         result.old_folder = system
     _write_log(backups, result, today or datetime.date.today())
@@ -190,6 +195,28 @@ def _keep_old_folder(system: Path, result: UpgradeResult) -> Path:
         result.problems.append(f"Could not rename {system} to {kept.name}: {exc.strerror or exc}")
         return system
     return kept
+
+
+def _put_away_old_output(output: Path, backups: Path, result: UpgradeResult) -> None:
+    """What is left in the old output folder, once each club's exports are out of it, belongs to
+    no club (exports from before the clubs had a folder each, say): move it into the backups
+    folder, out of the way but not lost. An empty one just goes."""
+    try:
+        if not output.is_dir():
+            return
+        if not any(output.iterdir()):
+            output.rmdir()
+            return
+        kept, n = backups / OLD_OUTPUT_KEPT_AS, 2
+        while kept.exists():
+            kept, n = backups / f"{OLD_OUTPUT_KEPT_AS} {n}", n + 1
+        backups.mkdir(parents=True, exist_ok=True)
+        os.replace(output, kept)
+    except OSError as exc:
+        result.notes.append(f"{output} was left where it was: {exc.strerror or exc}")
+        return
+    result.notes.append(f"The exports in {output.name} that belonged to no club were moved to "
+                        f"{kept}.")
 
 
 def _write_log(backups: Path, result: UpgradeResult, today: datetime.date) -> None:

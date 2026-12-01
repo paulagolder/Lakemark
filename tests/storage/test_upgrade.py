@@ -92,7 +92,10 @@ class UpgradeTests(unittest.TestCase):
             with zipfile.ZipFile(self.data / "backups" / f"{abbreviation}_before_2.0.zip") as z:
                 self.assertIn(f"{abbreviation}/{abbreviation}Club.xml", z.namelist())
         self.assertIn("Moved: CwMBC, RMBC", (self.data / "backups" / LOG_FILE).read_text())
-        self.assertTrue((self.data / "output" / "Race Day 21-09-2026.csv").is_file())  # left
+        self.assertFalse((self.data / "output").exists())          # what no club had: put away
+        self.assertTrue((self.data / "backups" / "output (before 2.0)" /
+                         "Race Day 21-09-2026.csv").is_file())
+        self.assertTrue(any("output (before 2.0)" in note for note in result.notes))
 
     def test_copies_the_settings(self):
         upgrade(self.data)
@@ -108,6 +111,7 @@ class UpgradeTests(unittest.TestCase):
         self.assertIn("CMBC was not moved", result.problems[0])
         self.assertEqual(result.old_folder, self.system)            # kept, to try again
         self.assertTrue(needs_upgrade(self.data))
+        self.assertTrue((self.data / "output" / "Race Day 21-09-2026.csv").is_file())  # not yet
 
         (self.data / "CMBC").rename(self.data / "CMBC (old copy)")  # the user moves it
         again = upgrade(self.data)
@@ -115,7 +119,15 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual([c.abbreviation for c in list_clubs(self.data)], ["CMBC", "CwMBC", "RMBC"])
         self.assertEqual(again.old_folder, self.data / KEPT_AS)
         self.assertFalse(needs_upgrade(self.data))
+        self.assertFalse((self.data / "output").exists())          # now, with all clubs moved
         self.assertIsNone(upgrade(self.data))                       # nothing more to do
+
+    def test_an_empty_old_output_folder_just_goes(self):
+        (self.data / "output" / "Race Day 21-09-2026.csv").unlink()
+        result = upgrade(self.data)
+        self.assertFalse((self.data / "output").exists())
+        self.assertFalse((self.data / "backups" / "output (before 2.0)").exists())
+        self.assertEqual(result.notes, [])
 
     def test_an_output_folder_set_elsewhere_is_left(self):
         web = Path(self._tmp.name) / "web"
