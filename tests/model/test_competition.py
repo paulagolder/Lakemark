@@ -42,6 +42,15 @@ class CompetitionTests(unittest.TestCase):
     def test_optional_details(self):
         c = Competition("DF95 2026", 2026, ["DF95"])
         self.assertEqual((c.race_count, c.directory), (None, "DF95_2026"))
+        self.assertEqual((c.full_name, c.title), ("", "DF95 2026"))       # the name
+
+    def test_full_name_is_the_title(self):
+        c = Competition("DF95_2026", 2026, ["DF95"],
+                        full_name="  DF95 Summer Series,\n  Chasewater  ")
+        self.assertEqual(c.full_name, "DF95 Summer Series, Chasewater")  # one line
+        self.assertEqual(c.title, "DF95 Summer Series, Chasewater")
+        self.assertEqual(c.directory, "DF95_2026")                       # still from the name
+        self.assertFalse(c.same_details(Competition("DF95_2026", 2026, ["DF95"])))
 
     def test_directory_is_a_single_safe_folder_name(self):
         self.assertEqual(comp(directory="../../etc").directory, "etc")

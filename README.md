@@ -108,9 +108,11 @@ Once the club is handed over, only one person should go on entering its results,
 copies will differ.
 
 The first window lists every competition in the club's folder. Double-click one (or select it and click
-**Open**) to open it in its own window. **Edit...** changes its name,
+**Open**) to open it in its own window. **Edit...** changes its name, full name,
 year, classes, races counted or HTML folder (the file is renamed to match the name); **New...**
-starts a new competition;
+starts a new competition. The name gives the file name; the **full name** is free text ("DF95
+Summer Series 2026 - Chasewater"), shown in its place in the windows, reports and web pages. A
+competition without one (as every competition from before it was added) shows its name;
 **Delete** takes it off the list (the file is kept as `.cxml.deleted`, rename it back to restore it). In a competition's window, pick a
 race day and click **Edit** (or double-click it). Saving the race day window writes the competition file
 straight away.
@@ -332,7 +334,7 @@ there are 15, then moving to the top of the next column); **Shift+Tab** or **Up*
             race.py             Race: its name and finishers in order (place = points)
             race_day.py         RaceDay: a name, a date and its races, also seen as a table
             club.py             Club: a club's abbreviation, title, folder and the names of its files
-            competition.py      Competition: name, year, classes, races counted, race days
+            competition.py      Competition: name, full name, year, classes, races counted, race days
             sailor.py           Sailor: one club boat
             member_list.py      MemberList: the club sailors
             sail_entry.py       SailResolver: which sailor an entry ("12", "12@", "29/PAG") means; checks race days

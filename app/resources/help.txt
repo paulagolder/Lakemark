@@ -20,7 +20,9 @@ The first window lists the club's competitions. Club > New competition... (Ctrl+
 
 - Open (or double-click) opens a competition in its own window.
 - New... starts a competition: a name, a year and one or more boat classes, typed as a list separated by commas ("DF65, Victoria"). Each must be one of the club's boat classes.
-- Edit... changes its name, year, classes, races counted or HTML folder.
+- Edit... changes its name, full name, year, classes, races counted or HTML folder.
+
+The name gives the competition's file name, so keep it short. The full name is free text, such as "DF95 Summer Series 2026 - Chasewater": if it is given, it is shown in place of the name in the windows, the reports and the web pages.
 - Delete takes it off the list. The file is kept as .cxml.deleted, so it can be brought back by renaming it.
 
 A competition holds up to 15 race days.

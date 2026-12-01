@@ -25,7 +25,7 @@ def competition_summary(competition: Competition, results: Results,
                         class_names: list[str] | None = None) -> CompetitionSummary:
     """results are every boat's (scoring.competition_results). class_names are the
     competition's classes by their full names (default: as stored)."""
-    summary = CompetitionSummary(competition.name, competition.year,
+    summary = CompetitionSummary(competition.title, competition.year,
                                  list(class_names or competition.classes),
                                  competition.race_count, MAX_RACE_DAYS)
     for d, day in enumerate(competition.race_days):

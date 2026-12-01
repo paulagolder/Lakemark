@@ -3,7 +3,8 @@
 File layout: a competition holds race days, a race day holds races, and a race holds the
 sail numbers of its finishers in finishing order (the first <sail> came 1st):
 
-    <competition year="2026" name="Victoria_df65_competition_2026" racecount="24"
+    <competition year="2026" name="Victoria_df65_competition_2026"
+                 fullname="Victoria and DF65 Summer Series 2026" racecount="24"
                  directory="Victoria2026" classes="df65,victoria" version="3">
       <raceday name="Race day 1" date="2026-10-10" version="4" saved="2026-10-12T18:02">
         <race name="Race A">
@@ -17,8 +18,8 @@ sail numbers of its finishers in finishing order (the first <sail> came 1st):
     </competition>
 
 classes is a list separated by commas of the class ids (keys) from the club's classes file.
-racecount (the best races that count for each boat) may be left out, and directory defaults
-to one made from the name. Every race day is open to all the competition's classes. A
+fullname (free text, shown in place of the name) and racecount (the best races that count for
+each boat) may be left out, and directory defaults to one made from the name. Every race day is open to all the competition's classes. A
 clubs="..." from before version 1.05 (when a competition could limit which clubs' sailors
 raced) is ignored: a competition is in its club's folder, and its sailors are that club's.
 
@@ -64,6 +65,8 @@ def _clean(text: str) -> str:
 
 def competition_to_xml(comp: Competition) -> ET.Element:
     attributes = {"year": str(comp.year), "name": comp.name}
+    if comp.full_name:
+        attributes["fullname"] = comp.full_name
     if comp.race_count is not None:
         attributes["racecount"] = str(comp.race_count)
     attributes.update({"directory": comp.directory, "classes": ",".join(comp.classes),
@@ -131,7 +134,8 @@ def _competition_details(root: ET.Element) -> Competition:
         raise StorageError(f"The race count '{count_text}' is not a whole number.") from None
 
     try:
-        return Competition(name, year, classes, race_count, root.get("directory", ""))
+        return Competition(name, year, classes, race_count, root.get("directory", ""),
+                           full_name=root.get("fullname", ""))
     except ValueError as exc:
         raise StorageError(str(exc)) from exc
 
@@ -215,12 +219,12 @@ def list_competitions(folder) -> list[tuple[Path, Competition | None, str]]:
         except StorageError as exc:
             found.append((path, None, str(exc)))
     return sorted(found, key=lambda f: (f[1] is None, -(f[1].year if f[1] else 0),
-                                        (f[1].name.upper() if f[1] else f[0].name)))
+                                        (f[1].title.upper() if f[1] else f[0].name)))
 
 
 def update_competition_details(path, details: Competition) -> Path:
-    """Change a competition's name, year, classes, race count and directory (keeping its race
-    days), and rename its file to match the name.
+    """Change a competition's name, full name, year, classes, race count and directory (keeping
+    its race days), and rename its file to match the name.
 
     Returns the new path. Refuses (StorageError) if another competition already has that
     file name. The backup (.bak) moves with the file.

@@ -134,6 +134,15 @@ class StorageTests(unittest.TestCase):
         self.assertIn('<competition year="2026" name="DF95 2026" directory="DF95_2026" classes="DF95" '
                       'version="3" />', self.path.read_text(encoding="utf-8"))
 
+    def test_full_name(self):
+        comp = Competition("DF95_2026", 2026, ["DF95"], full_name="DF95 Summer Series & Cup")
+        save_competition(comp, self.path)
+        self.assertIn('fullname="DF95 Summer Series &amp; Cup"',
+                      self.path.read_text(encoding="utf-8"))
+        loaded = load_competition(self.path)
+        self.assertEqual((loaded.full_name, loaded.title, loaded.name),
+                         ("DF95 Summer Series & Cup", "DF95 Summer Series & Cup", "DF95_2026"))
+
     def test_reads_details(self):
         xml = ('<competition  year="2026"  name= "Victoria_df65_competition_2026" racecount = "24" '
                'clubs = "RMBC" directory = "Victoria2026" classes = "df65,victoria">'
@@ -270,6 +279,15 @@ class StorageTests(unittest.TestCase):
         comp = load_competition(new)
         self.assertTrue(comp.same_details(details))
         self.assertEqual(len(comp.race_days), 2)
+
+    def test_new_full_name_keeps_the_file(self):
+        path = self.dir / "DF95_2026.cxml"
+        save_competition(sample(), path)
+        comp = load_competition(path)
+        details = Competition(comp.name, comp.year, comp.classes, comp.race_count, comp.directory,
+                              full_name="Spring Series 2026")
+        self.assertEqual(update_competition_details(path, details), path)  # same file name
+        self.assertEqual(load_competition(path).title, "Spring Series 2026")
 
     def test_new_details_refused_if_file_exists(self):
         old = self.dir / "DF95_2026.cxml"
