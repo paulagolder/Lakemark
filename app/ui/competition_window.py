@@ -9,7 +9,8 @@ current results (every boat, by average points per race), the final results (onl
 that have sailed the competition's races counted, by points; needs races counted to be set),
 the final results for another number of races (asked for; to see how they would look),
 and exports either as an abridged web page: the totals only, without the race days.
-Report gives a short text summary of the competition.
+Report gives a short text summary of the competition (simple text), or a one-page notice for
+the club's notice board with the tables chosen (PDF; for now shown as text).
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from ..model.limits import MAX_RACE_DAYS
 from ..model.member_list import MemberList
 from ..model.race_day import RaceDay, default_races
 from ..services.html_export import export_results_html
+from ..services.notice import Notice, notice_text
 from ..services.race_day_import import ImportRefused, plan_import, source_text
 from ..services.report import competition_summary, summary_text
 from ..services.scoring import competition_results, current_results, final_results
@@ -34,6 +36,7 @@ from ..storage.member_store import load_members
 from ..storage.race_day_csv import read_race_day_csv
 from ..storage.settings_store import Settings, downloads_dir
 from .browser import open_in_browser
+from .notice_dialog import NoticeDialog
 from .race_day_window import RaceDayWindow
 from .report_window import ReportWindow
 from .results_window import ResultsWindow
@@ -87,7 +90,12 @@ class CompetitionWindow(tk.Toplevel):
                                       command=lambda: self.export_abridged(final=True))
         self.results_button["menu"] = self.results_menu
         self.results_button.pack(side="right", padx=(4, 0))
-        ttk.Button(header, text="Report", command=self.show_report).pack(side="right", padx=(4, 0))
+        report_button = ttk.Menubutton(header, text="Report")
+        report_menu = tk.Menu(report_button, tearoff=False)
+        report_menu.add_command(label="Report (simple text)", command=self.show_report)
+        report_menu.add_command(label="Report (PDF)...", command=self.show_notice)
+        report_button["menu"] = report_menu
+        report_button.pack(side="right", padx=(4, 0))
         self.title_var = tk.StringVar()
         self.path_var = tk.StringVar()
         ttk.Label(header, textvariable=self.title_var, font=("TkDefaultFont", 16, "bold")).pack(anchor="w")
@@ -392,6 +400,28 @@ class CompetitionWindow(tk.Toplevel):
         summary = competition_summary(competition, self._results(), self.session.class_names)
         ReportWindow(self, summary_text(summary), competition.title,
                      folder=self._html_folder())
+
+    def show_notice(self) -> None:
+        """Ask what goes on a one-page notice for the notice board (the club, the competition,
+        a title and date, and the tables chosen), and show it. For now as text, as the page
+        will be laid out."""
+        competition = self.session.competition
+        results = self._results()
+        choice = NoticeDialog(self, competition.race_count,
+                              max((r.races for r in results.competitors), default=1)).show()
+        if choice is None:
+            return
+        tables = []
+        if choice.current:
+            tables.append(current_results(results))
+        if choice.final:
+            tables.append(final_results(results))
+        if choice.other_count:
+            tables.append(final_results(self._results(choice.other_count)))
+        notice = Notice(self.club.title, competition.title, competition.year,
+                        choice.report_title, choice.date, tables, choice.totals_only,
+                        self.club.logo)
+        ReportWindow(self, notice_text(notice), competition.title, folder=self._html_folder())
 
     def _results(self, race_count: int | None = None):
         try:
