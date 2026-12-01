@@ -6,7 +6,7 @@ rem
 rem Run it on Windows, in the project folder. Needs Python 3.9 or newer from python.org (tick
 rem "Add python.exe to PATH"; tkinter is included) and PyInstaller:
 rem
-rem     py -m pip install pyinstaller
+rem     py -m pip install pyinstaller -r requirements.txt
 rem
 rem Data is not part of the program: each user's competitions stay in Documents\LakeMark\system
 rem (or in the system folder beside the program, on a stick or installed by install-windows.bat).

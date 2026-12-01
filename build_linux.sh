@@ -4,7 +4,8 @@
 #
 #     ./build_linux.sh
 #
-# Needs PyInstaller (pipx install pyinstaller) and tkinter (sudo apt install python3-tk).
+# Needs PyInstaller (pipx install pyinstaller), fpdf2 where PyInstaller can see it (pipx inject
+# pyinstaller fpdf2) and tkinter (sudo apt install python3-tk).
 # The program runs on this Linux version and newer ones, so build on the oldest you need.
 # Data is not part of the program: each user's competitions stay in Documents/LakeMark/system,
 # or in the portable copy's system folder.
@@ -32,6 +33,14 @@ if command -v convert >/dev/null && [ "$icon.svg" -nt "$icon.png" ]; then
     echo "Making the icon..."
     convert -background none -density 384 "$icon.svg" -resize 256x256 -depth 8 "$icon.png"
     convert -background none -density 384 "$icon.svg" -define icon:auto-resize=256,48,32,16 "$icon.ico"
+fi
+
+# PyInstaller packs in only what its own Python has: without fpdf2 the program would build, but
+# Report (PDF) would not work.
+pyinstaller_python="$(head -1 "$(command -v pyinstaller)" | sed 's/^#!//')"
+if ! "$pyinstaller_python" -c "import fpdf" 2>/dev/null; then
+    echo "PyInstaller cannot see fpdf2: run  pipx inject pyinstaller fpdf2  and try again."
+    exit 1
 fi
 
 echo "Building..."

@@ -125,7 +125,10 @@ are. **Copy** puts those facts on the clipboard, to send with a question.
 ## Running it
 
 Needs Python 3.9 or newer with tkinter (included with the Windows and macOS installers from python.org;
-on Debian/Ubuntu install `python3-tk`). Nothing else to install.
+on Debian/Ubuntu install `python3-tk`), and fpdf2 for Report (PDF):
+
+    pip install -r requirements.txt  # fpdf2; without it everything but Report (PDF) works
+
 
     python main.py                   # opens the default club, in ~/Documents/LakeMark/system
     python main.py --club CwMBC      # opens another club
@@ -168,10 +171,15 @@ many races were sailed. A finish earns its place in points (row 1 = 1st =
 
 Click a column heading to sort by it; click it again to reverse.
 
-**Report** gives a short text summary: the number of race days, races sailed and finishes, how many
+**Report** offers two reports. **Report (simple text)** gives a short text summary: the number of race days, races sailed and finishes, how many
 different sailors have taken part (in each class), how many have qualified for the final results,
 each race day's figures and the leading boats in the current results.
 **Save...** writes it to a text file and **Copy** puts it on the clipboard.
+**Report (PDF)...** makes an A4 page for the club's notice board: the club's title and logo,
+the competition, a title and date of your choosing, and one or more of the tables (current
+results, final results, final results for another number of races). **Totals only** leaves out
+the race days; with them, the type gets smaller as the season goes on, so the table still fits
+across the page. It is saved as a PDF in the competition's output folder (to begin with).
 
 ## Web pages of the results
 
@@ -201,6 +209,7 @@ data folder.
 **Linux** (on Linux):
 
     pipx install pyinstaller         # once
+    pipx inject pyinstaller fpdf2    # once: PyInstaller packs in the fpdf2 it can see
     ./build_linux.sh                 # runs the tests, then builds dist/lakemark
 
 It runs on the Linux version it was built on and newer ones, so build on the oldest one you need.
@@ -256,7 +265,7 @@ code-signed (and a program copied from a stick carries no "downloaded from the i
 
 **Windows** (on Windows, with Python from python.org):
 
-    py -m pip install pyinstaller    # once
+    py -m pip install pyinstaller -r requirements.txt    # once
     build_windows.bat                # runs the tests, then builds dist\lakemark.exe
 
 The .exe is not code-signed, so Windows may warn "Windows protected your PC": click

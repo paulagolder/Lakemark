@@ -1,0 +1,2 @@
+# Report (PDF): the A4 notice for the notice board. Everything else is in Python itself.
+fpdf2>=2.8

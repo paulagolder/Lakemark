@@ -76,7 +76,10 @@ In a competition's window, Results offers these tables, one row per sailor (with
 
 Click a column heading to sort by it; click it again to reverse.
 
-Report gives a short text summary of the competition: race days, races, finishes, sailors taking part and the leaders. Save... writes it to a text file and Copy puts it on the clipboard.
+Report offers two reports:
+
+- Report (simple text): a short text summary of the competition: race days, races, finishes, sailors taking part and the leaders. Save... writes it to a text file and Copy puts it on the clipboard.
+- Report (PDF)...: an A4 page for the club's notice board, with the club's title and logo, the competition, a title and date (change them as you like) and the tables you tick. Totals only leaves out the race days, so the table stays easy to read. Make asks where to save the PDF, then offers to open it to print.
 
 # Web pages
 

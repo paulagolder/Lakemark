@@ -10,7 +10,7 @@ that have sailed the competition's races counted, by points; needs races counted
 the final results for another number of races (asked for; to see how they would look),
 and exports either as an abridged web page: the totals only, without the race days.
 Report gives a short text summary of the competition (simple text), or a one-page notice for
-the club's notice board with the tables chosen (PDF; for now shown as text).
+the club's notice board with the tables chosen, as an A4 PDF.
 """
 
 from __future__ import annotations
@@ -22,11 +22,13 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import Callable
 
 from ..model.club import Club
+from ..model.competition import safe_file_name
 from ..model.limits import MAX_RACE_DAYS
 from ..model.member_list import MemberList
 from ..model.race_day import RaceDay, default_races
 from ..services.html_export import export_results_html
-from ..services.notice import Notice, notice_text
+from ..services.notice import Notice
+from ..services.notice_pdf import write_notice_pdf
 from ..services.race_day_import import ImportRefused, plan_import, source_text
 from ..services.report import competition_summary, summary_text
 from ..services.scoring import competition_results, current_results, final_results
@@ -403,8 +405,7 @@ class CompetitionWindow(tk.Toplevel):
 
     def show_notice(self) -> None:
         """Ask what goes on a one-page notice for the notice board (the club, the competition,
-        a title and date, and the tables chosen), and show it. For now as text, as the page
-        will be laid out."""
+        a title and date, and the tables chosen), save it as an A4 PDF and offer to open it."""
         competition = self.session.competition
         results = self._results()
         choice = NoticeDialog(self, competition.race_count,
@@ -421,7 +422,25 @@ class CompetitionWindow(tk.Toplevel):
         notice = Notice(self.club.title, competition.title, competition.year,
                         choice.report_title, choice.date, tables, choice.totals_only,
                         self.club.logo)
-        ReportWindow(self, notice_text(notice), competition.title, folder=self._html_folder())
+        folder = self._html_folder()
+        try:
+            folder.mkdir(parents=True, exist_ok=True)       # the reports' folder, to begin in
+        except OSError:
+            pass
+        path = filedialog.asksaveasfilename(
+            parent=self, title="Save the report", defaultextension=".pdf",
+            filetypes=[("PDF files", "*.pdf")],
+            initialdir=folder if folder.is_dir() else None,
+            initialfile=f"{safe_file_name(competition.title, 'competition')}_report.pdf")
+        if not path:
+            return
+        try:
+            write_notice_pdf(notice, path)
+        except StorageError as exc:
+            messagebox.showerror("Report (PDF)", str(exc), parent=self)
+            return
+        if messagebox.askyesno("Report (PDF)", f"Saved to\n{path}\n\nOpen it?", parent=self):
+            open_in_browser(Path(path))
 
     def _results(self, race_count: int | None = None):
         try:

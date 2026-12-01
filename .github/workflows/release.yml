@@ -40,8 +40,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install PyInstaller
-        run: python -m pip install pyinstaller
+      - name: Install PyInstaller and fpdf2
+        run: python -m pip install pyinstaller -r requirements.txt
 
       - name: Build (Linux)
         if: matrix.name == 'linux'
