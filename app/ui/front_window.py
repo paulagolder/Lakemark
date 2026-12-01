@@ -11,12 +11,13 @@ backups/<name>.cxml.deleted, so it can be brought back.
 
 Until a club is chosen the window is headed LakeMark, with LakeMark's icon, and the Club menu
 is greyed out. The File menu chooses a club from those in the data folder, makes a new club, or
-imports one from a zip file made by Export club; the club becomes the heading, with its logo,
-and is remembered (properties.xml) as the club to open with next time. Choosing another club
-closes this club's competition windows.
+imports one from a zip file made by Export club (by this version or 1.x); the club becomes the
+heading, with its logo, and is remembered (properties.xml) as the club to open with next time.
+Choosing another club closes this club's competition windows.
 
 The Club menu starts a new competition, changes the club's title and logo, edits its sailors
-and boat classes, and exports the club as a zip file, to hand it over to another race manager.
+and boat classes, and exports the club as a zip file, to hand it over to another race manager
+(or one laid out for LakeMark 1.x, for someone who has not moved to 2.0 yet).
 
 The Info menu shows the help (F1) and About: the version, and where this club's files are.
 """
@@ -362,6 +363,8 @@ class FrontWindow(tk.Tk):
         menu.add_command(label="Boat classes...", command=self.edit_boat_classes)
         menu.add_separator()
         menu.add_command(label=f"Export {name} club...", command=self.export_club)
+        menu.add_command(label=f"Export {name} club for LakeMark 1.x...",
+                         command=lambda: self.export_club(older=True))
 
     def set_club(self, club: Club | None) -> None:
         """Show club's competitions (None: no club), and remember it as the one to open with."""
@@ -404,22 +407,26 @@ class FrontWindow(tk.Tk):
         if ClubDetailsDialog(self, self.club).show():
             self._show_club()
 
-    def export_club(self) -> None:
-        """Save the club (its folder) as a zip file, to hand it over to someone else."""
+    def export_club(self, older: bool = False) -> None:
+        """Save the club (its folder) as a zip file, to hand it over to someone else; older: for
+        someone still using LakeMark 1.x (all in one folder, without the reports)."""
+        title = f"Export {self.club.abbreviation} club" + (" for LakeMark 1.x" if older else "")
         name = filedialog.asksaveasfilename(
-            parent=self, title=f"Export {self.club.abbreviation} club",
-            initialfile=export_filename(self.club), defaultextension=".zip",
-            filetypes=[("Zip files", "*.zip")])
+            parent=self, title=title, initialfile=export_filename(self.club, older=older),
+            defaultextension=".zip", filetypes=[("Zip files", "*.zip")])
         if not name:
             return
         try:
-            path = export_club(self.club, name)
+            path = export_club(self.club, name, older=older)
         except StorageError as exc:
-            messagebox.showerror("Export club", str(exc), parent=self)
+            messagebox.showerror(title, str(exc), parent=self)
             return
-        messagebox.showinfo("Export club", f"Saved {self.club.abbreviation}'s sailors, classes, "
-                            f"logo and competitions to\n{path}\n\nThe other race manager chooses "
-                            "File > Import club... and picks this file.", parent=self)
+        saved = ("sailors, classes, logo and competitions, laid out for LakeMark 1.x (the "
+                 "reports are left out, as 1.x does not have them),") if older else \
+            "sailors, classes, logo, reports and competitions"
+        messagebox.showinfo(title, f"Saved {self.club.abbreviation}'s {saved} to\n{path}\n\n"
+                            "The other race manager chooses File > Import club... and picks "
+                            "this file.", parent=self)
 
     def import_club(self) -> None:
         """Add a club from a zip file made by Export club."""

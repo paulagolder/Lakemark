@@ -10,7 +10,8 @@ from app.model.report_definition import CURRENT, ReportDefinition, Section
 from app.model.sailor import Sailor
 from app.storage.club_store import create_club, find_club, list_clubs, set_logo
 from app.storage.club_transfer import export_club, export_filename, import_club
-from app.storage.competition_store import delete_competition, list_competitions, save_competition
+from app.storage.competition_store import (delete_competition, list_competitions,
+                                           load_competition, save_competition)
 from app.storage.errors import StorageError
 from app.storage.member_store import load_members, save_members
 from app.storage.report_store import list_reports, save_report
@@ -130,6 +131,66 @@ class ClubTransferTests(unittest.TestCase):
                     import_club(self.theirs, self.make_zip(files))
                 self.assertEqual(list_clubs(self.theirs), [])
         self.assertFalse((Path(self._tmp.name) / "evil.txt").exists())
+
+    def test_imports_a_zip_from_1_x(self):
+        club_xml = b"<club><title>Chasewater Model Boat Club</title></club>"
+        competition = b'<competition year="2026" name="DF65 2026" classes="df65" />'
+        report = b'<report name="Weekly notice"><current /></report>'
+        self.make_zip({                          # as 1.17 made it, with 1.18's reports
+            "CwMBC/CwMBCClub.xml": club_xml, "CwMBC/CwMBCSail.xml": b"<sails />",
+            "CwMBC/CwMBCSail.xml.bak": b"<sails />", "CwMBC/CwMBCLogo.png": b"png",
+            "CwMBC/DF65_2026.cxml": competition, "CwMBC/DF65_2026.cxml.bak": competition,
+            "CwMBC/Old.cxml.deleted": competition,
+            "CwMBC/reports/Weekly_notice.xml": report,
+            "CwMBC/reports/Weekly_notice.xml.bak": report})
+        club = import_club(self.theirs, self.zip)
+        self.assertEqual(club.title, "Chasewater Model Boat Club")
+        found = sorted(str(p.relative_to(club.folder)).replace("\\", "/")
+                       for p in club.folder.rglob("*") if p.is_file())
+        self.assertEqual(found, [
+            "club/CwMBCClub.xml", "club/CwMBCLogo.png", "club/CwMBCSail.xml",
+            "club/backups/CwMBCSail.xml.bak",
+            "club/reports/Weekly_notice.xml", "club/reports/backups/Weekly_notice.xml.bak",
+            "competitions/DF65_2026.cxml", "competitions/backups/DF65_2026.cxml.bak",
+            "competitions/backups/Old.cxml.deleted"])
+        self.assertEqual([c.name for _, c, _ in list_competitions(club.competitions_folder)],
+                         ["DF65 2026"])
+        self.assertEqual([d.name for _, d in list_reports(club.reports_folder)[0]],
+                         ["Weekly notice"])
+
+    def test_refuses_what_is_not_a_1_x_club(self):
+        club_xml = b"<club><title>X</title></club>"
+        details = "CwMBC/CwMBCClub.xml"
+        bad = {
+            "sub folder": {details: club_xml, "CwMBC/sub/x.txt": b"x"},
+            "deeper in reports": {details: club_xml, "CwMBC/reports/a/x.xml": b"x"},
+            "leads outside": {details: club_xml, "CwMBC/../evil.txt": b"x"},
+            "both layouts": {details: club_xml, "CwMBC/club/CwMBCSail.xml": b"x"},
+        }
+        for reason, files in bad.items():
+            with self.subTest(reason):
+                with self.assertRaises(StorageError):
+                    import_club(self.theirs, self.make_zip(files))
+                self.assertEqual(list_clubs(self.theirs), [])
+
+    def test_export_for_1_x(self):
+        save_report(ReportDefinition("Weekly notice", sections=[Section(CURRENT)]),
+                    self.club.reports_folder)
+        competition = self.club.competitions_folder / "DF95_2026.cxml"
+        save_competition(Competition("DF95 2026", 2026, ["df95"], race_count=2), competition)
+        self.assertEqual(export_filename(self.club, datetime.date(2026, 12, 1), older=True),
+                         "CwMBC_club_2026-12-01_for_1.x.zip")
+        export_club(self.club, self.zip, older=True)
+        with zipfile.ZipFile(self.zip) as archive:
+            self.assertEqual(sorted(archive.namelist()),       # all in one folder, no reports
+                             ["CwMBC/CwMBCClasses.xml", "CwMBC/CwMBCClub.xml",
+                              "CwMBC/CwMBCLogo.png", "CwMBC/CwMBCSail.xml",
+                              "CwMBC/CwMBCSail.xml.bak", "CwMBC/DF95_2026.cxml",
+                              "CwMBC/DF95_2026.cxml.bak"])
+        club = import_club(self.theirs, self.zip)             # and back into 2.0's layout
+        self.assertEqual(load_competition(club.competitions_folder / "DF95_2026.cxml").race_count,
+                         2)
+        self.assertTrue((club.competitions_folder / "backups" / "DF95_2026.cxml.bak").is_file())
 
     def test_not_a_zip(self):
         self.zip.write_text("not a zip", encoding="utf-8")
