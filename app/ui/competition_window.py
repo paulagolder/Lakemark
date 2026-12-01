@@ -490,14 +490,14 @@ class CompetitionWindow(tk.Toplevel):
 
     def _html_folder(self):
         """Where this competition's web pages and report go: in the club's output folder."""
-        return self.settings.club_output_dir(self.club.abbreviation) / self.session.competition.directory
+        return self.club.output_folder / self.session.competition.directory
 
     def _race_day_options(self) -> dict:
         """Where the race day window's Export HTML writes, the titles and logo for its page, and
         the club for Export CSV's heading and the folder it offers (the output folder)."""
         return {"html_folder": self._html_folder(), "competition_title": self.session.competition.title,
                 "club_title": self.club.title, "logo": self.club.logo,
-                "club": self.club.abbreviation, "csv_folder": self.settings.output_dir}
+                "club": self.club.abbreviation, "csv_folder": self.club.output_folder}
 
     def _load_members(self) -> MemberList | None:
         """Read the club's sail numbers afresh, so changes to the file are picked up."""

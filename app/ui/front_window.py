@@ -158,7 +158,7 @@ class FrontWindow(tk.Tk):
             subtitle = "Choose a club with File > Choose club, or make one with File > New club."
         else:
             title, logo = club.title, club.logo
-            subtitle = f"{club.abbreviation} competitions in {club.folder}"
+            subtitle = f"{club.abbreviation} competitions in {club.competitions_folder}"
         self.title(title)
         self.title_label.configure(text=title)
         self.subtitle_label.configure(text=subtitle)
@@ -184,7 +184,7 @@ class FrontWindow(tk.Tk):
             self._selection_changed()
             return
         boat_classes = self._boat_classes()
-        for path, competition, error in list_competitions(self.club.folder):
+        for path, competition, error in list_competitions(self.club.competitions_folder):
             if competition is None:
                 values = ("(cannot be read)", "", "", "", path.name)
             else:
@@ -249,7 +249,7 @@ class FrontWindow(tk.Tk):
         competition = CompetitionDialog(self, boat_classes=boat_classes).show()
         if competition is None:
             return
-        path = self.club.folder / suggested_filename(competition)
+        path = self.club.competitions_folder / suggested_filename(competition)
         if path.exists():
             messagebox.showwarning("New competition", f"There is already a {competition.title} "
                                    f"competition ({path.name}). Open it from the list instead.",

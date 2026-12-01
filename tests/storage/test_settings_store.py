@@ -8,13 +8,13 @@ from unittest import mock
 from app.model.limits import DEFAULT_RACES, DEFAULT_ROWS, MAX_RACES
 from app.storage.settings_store import (
     DATA_DIR,
-    LAKEMARK_DIR,
+    OLD_SYSTEM_FOLDER,
     PROPERTIES_FILE,
-    SYSTEM_FOLDER,
     downloads_dir,
     find_data_dir,
     load_settings,
     move_old_data_dir,
+    old_output_dir,
     old_title,
     save_settings,
 )
@@ -65,82 +65,80 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual((settings.default_club, settings.default_rows, settings.default_columns),
                          ("", DEFAULT_ROWS, MAX_RACES))
 
-    def test_old_default_output_folders_get_the_new_one(self):
-        for old in ("~/Documents/raceresult_output", "~/Documents/lakemark_output",
-                    "~/Documents/Lakemark_output", "~/Documents/LakeMark_output"):
-            self.write(f"<properties><output_folder>{old}</output_folder></properties>")
-            self.assertEqual(load_settings(self.dir).output_folder, "~/Documents/LakeMark_output")
-
-    def test_output_folder(self):
-        self.assertEqual(load_settings(self.dir).output_dir,
-                         Path.home() / "Documents" / "LakeMark_output")
-        absolute = Path(self._tmp.name) / "results"      # with its drive letter on Windows
-        self.write(f"<properties><output_folder>{absolute}</output_folder></properties>")
-        self.assertEqual(load_settings(self.dir).output_dir, absolute)
-        self.assertEqual(load_settings(self.dir).club_output_dir("CwMBC"), absolute / "CwMBC")
-
-    def test_relative_output_folder_is_beside_the_data_folder(self):
+    def test_no_output_folder_any_more(self):
         self.write("<properties><output_folder>results</output_folder></properties>")
-        self.assertEqual(load_settings(self.dir).output_dir, self.dir.parent / "results")
+        settings = load_settings(self.dir)
+        self.assertFalse(hasattr(settings, "output_folder"))     # each club has its own
+        save_settings(settings)
+        self.assertNotIn("output_folder", (self.dir / PROPERTIES_FILE).read_text(encoding="utf-8"))
 
-    def old_and_new(self) -> tuple[Path, Path, Path]:
+    def test_old_output_folder(self):
+        system = Path(self._tmp.name) / "LakeMark" / OLD_SYSTEM_FOLDER
+        self.assertEqual(old_output_dir(system), system.parent / "output")    # the default
+        system.mkdir(parents=True)
+        for text, expected in (
+                ("<output_folder>results</output_folder>", system.parent / "results"),
+                ("<output_folder>~/Documents/LakeMark_output</output_folder>",  # an old default
+                 system.parent / "output"),
+                (f"<output_folder>{Path(self._tmp.name) / 'web'}</output_folder>",
+                 Path(self._tmp.name) / "web")):
+            (system / PROPERTIES_FILE).write_text(f"<properties>{text}</properties>",
+                                                  encoding="utf-8")
+            self.assertEqual(old_output_dir(system), expected)
+        other = Path(self._tmp.name) / "data"                  # named with --data, not system
+        self.assertEqual(old_output_dir(other), Path.home() / "Documents" / "LakeMark_output")
+
+    def old_dirs(self) -> tuple[Path, Path, Path]:
         home = Path(self._tmp.name)
-        return home / ".lakemark", home / ".pyraceresults", home / "Documents/LakeMark/system"
+        return home / ".lakemark", home / ".pyraceresults", home / "Documents/LakeMark"
 
     def test_default_data_folder_is_in_documents(self):
-        self.assertEqual(DATA_DIR, LAKEMARK_DIR / SYSTEM_FOLDER)
-        self.assertEqual(LAKEMARK_DIR.name, "LakeMark")
-        self.assertEqual(LAKEMARK_DIR.parent.name, "Documents")
+        self.assertEqual(DATA_DIR.name, "LakeMark")
+        self.assertEqual(DATA_DIR.parent.name, "Documents")
 
-    def test_moves_the_old_data_folder(self):
-        lakemark, pyraceresults, new = self.old_and_new()
+    def test_moves_the_old_data_folder_to_where_1_18_kept_it(self):
+        lakemark, pyraceresults, data = self.old_dirs()
         (lakemark / "RMBC").mkdir(parents=True)
         (lakemark / "RMBC" / "RMBCClub.xml").write_text("<club/>", encoding="utf-8")
-        self.assertEqual(move_old_data_dir(new, (lakemark, pyraceresults)), new)
+        move_old_data_dir(data, (lakemark, pyraceresults))
         self.assertFalse(lakemark.exists())
-        self.assertTrue((new / "RMBC" / "RMBCClub.xml").exists())
+        self.assertTrue((data / OLD_SYSTEM_FOLDER / "RMBC" / "RMBCClub.xml").exists())
 
     def test_moves_the_oldest_data_folder_if_it_is_the_only_one(self):
-        lakemark, pyraceresults, new = self.old_and_new()
+        lakemark, pyraceresults, data = self.old_dirs()
         pyraceresults.mkdir()
         (pyraceresults / "DF95_2026.cxml").write_text("<competition/>", encoding="utf-8")
-        self.assertEqual(move_old_data_dir(new, (lakemark, pyraceresults)), new)
+        move_old_data_dir(data, (lakemark, pyraceresults))
         self.assertFalse(pyraceresults.exists())
-        self.assertTrue((new / "DF95_2026.cxml").exists())
+        self.assertTrue((data / OLD_SYSTEM_FOLDER / "DF95_2026.cxml").exists())
 
-    def test_keeps_the_new_data_folder_if_both_exist(self):
-        lakemark, pyraceresults, new = self.old_and_new()
+    def test_leaves_the_old_data_folder_once_there_is_data(self):
+        lakemark, pyraceresults, data = self.old_dirs()
         lakemark.mkdir()
-        new.mkdir(parents=True)
-        self.assertEqual(move_old_data_dir(new, (lakemark, pyraceresults)), new)
-        self.assertTrue(lakemark.exists())                            # left for the user to sort out
+        for there in (data / OLD_SYSTEM_FOLDER, data / PROPERTIES_FILE):   # 1.11 to 1.18, 2.0
+            with self.subTest(there.name):
+                data.mkdir(parents=True, exist_ok=True)
+                there.mkdir() if there.suffix == "" else there.write_text("<properties/>")
+                move_old_data_dir(data, (lakemark, pyraceresults))
+                self.assertTrue(lakemark.exists())                  # left for the user to sort out
+                there.rmdir() if there.is_dir() else there.unlink()
 
     def test_no_old_data_folder(self):
-        lakemark, pyraceresults, new = self.old_and_new()
-        self.assertEqual(move_old_data_dir(new, (lakemark, pyraceresults)), new)
-        self.assertFalse(new.exists())                                # load_settings makes it
+        lakemark, pyraceresults, data = self.old_dirs()
+        move_old_data_dir(data, (lakemark, pyraceresults))
+        self.assertFalse(data.exists())                             # load_settings makes it
 
-    def test_default_data_folder_exports_beside_it(self):
-        new = self.old_and_new()[2]
-        settings = load_settings(new)
-        self.assertEqual(settings.output_folder, "output")
-        self.assertEqual(settings.output_dir, new.parent / "output")  # Documents/LakeMark/output
-        (new / PROPERTIES_FILE).write_text(        # a properties.xml from 1.10, in ~/.lakemark
-            "<properties><output_folder>~/Documents/LakeMark_output</output_folder></properties>",
-            encoding="utf-8")
-        self.assertEqual(load_settings(new).output_dir, new.parent / "output")
-
-    def test_portable_copy_uses_its_system_folder(self):
+    def test_portable_copy_uses_its_own_folder(self):
         program = Path(self._tmp.name) / "LakeMark"
-        self.assertEqual(find_data_dir(program), DATA_DIR)            # no system folder
-        (program / SYSTEM_FOLDER).mkdir(parents=True)
-        data_dir = find_data_dir(program)
-        self.assertEqual(data_dir, program / SYSTEM_FOLDER)
-        settings = load_settings(data_dir)
-        self.assertEqual(settings.output_folder, "output")
-        self.assertEqual(settings.output_dir, program / "output")      # beside the program
-        self.assertIn("<output_folder>output</output_folder>",
-                      (data_dir / PROPERTIES_FILE).read_text(encoding="utf-8"))
+        program.mkdir()
+        self.assertEqual(find_data_dir(program), DATA_DIR)          # just a program file
+        (program / PROPERTIES_FILE).write_text("<properties/>", encoding="utf-8")
+        self.assertEqual(find_data_dir(program), program)
+
+    def test_portable_copy_from_before_2_0(self):
+        program = Path(self._tmp.name) / "LakeMark"
+        (program / OLD_SYSTEM_FOLDER).mkdir(parents=True)          # to be moved to 2.0's layout
+        self.assertEqual(find_data_dir(program), program)
 
     @unittest.skipIf(sys.platform in ("win32", "darwin"), "Linux desktops name the folders")
     def test_downloads_folder_named_by_the_desktop(self):

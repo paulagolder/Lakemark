@@ -1,40 +1,37 @@
 """settings_store.py - the settings: the data folder and its properties.xml.
 
-The data folder is Documents/LakeMark/system by default (the same layout as a portable copy,
-below). It holds a folder for each club (see model/club.py) and properties.xml, the settings for
-every club:
+The data folder is Documents/LakeMark (the same layout as a portable copy, below). It holds a
+folder for each club (see model/club.py) and properties.xml, the program's settings:
 
     <properties>
       <default_club>RMBC</default_club>
       <default_rows>5</default_rows>
       <default_columns>4</default_columns>
-      <output_folder>output</output_folder>
     </properties>
 
 default_club is the club chosen last time, which the program opens with (unless it is started
 with --club); blank, or a club no longer in the data folder: it opens with no club chosen.
+Each club's exports go in its own output folder (Club.output_folder).
 
-output_folder is where Export HTML writes, in a sub folder for the club and one for the
-competition (for example Documents/LakeMark/output/RMBC/DF95_2026/). ~ and $VARIABLES are
-expanded. A relative folder ("output", the default) is in the folder that holds the data folder.
-
-Before version 1.05 properties.xml also had the club's <title>; it is now in the club's own
-folder, and old_title reads it from an old file so it can be moved there.
-
-A portable copy (on a USB stick, say) keeps everything together:
+A portable copy (on a USB stick, say) keeps everything together, the program beside its data:
 
     LakeMark/
         lakemark             the program
-        output/              the exported web pages: the only folder a user needs
-        system/              the data folder: properties.xml and a folder for each club
+        properties.xml       the settings
+        RMBC/                a folder for each club
+        ...
 
-The program uses a system folder beside it as its data folder (find_data_dir), with the
-default output_folder "output". A copy installed from a stick (install-windows.bat) is the same
-folder in Documents, so it finds its data the same way; a program file anywhere else uses
-Documents/LakeMark/system, the same data.
+The program uses its own folder as the data folder when properties.xml is beside it
+(find_data_dir). A copy installed from a stick (install-windows.bat) is the same folder in
+Documents, so it finds its data the same way; a program file anywhere else uses
+Documents/LakeMark, the same data.
 
-Before version 1.11 the data folder was ~/.lakemark, and before 1.04 ~/.pyraceresults:
-move_old_data_dir moves the old one the first time.
+Before version 2.0 the data folder was a system folder inside that one (Documents/LakeMark/system,
+or beside the program), and properties.xml also had <output_folder>, where Export HTML wrote:
+old_output_dir reads it, for moving the old files (storage/upgrade.py). Before 1.05 it also had
+the club's <title> (old_title). Before version 1.11 the data folder was ~/.lakemark, and before
+1.04 ~/.pyraceresults: move_old_data_dir moves the old one to where 1.11 to 1.18 kept it, and
+the move to 2.0's layout follows.
 
 The folder and file are created with these defaults the first time the program runs. A missing
 or unreadable value falls back to its default, and numbers are kept within the limits in
@@ -110,19 +107,19 @@ def _xdg_user_dir(name: str) -> Path | None:
     return None
 
 
-LAKEMARK_DIR = documents_dir() / "LakeMark"     # laid out like a portable copy
-DATA_DIR = LAKEMARK_DIR / "system"
+DATA_DIR = documents_dir() / "LakeMark"         # laid out like a portable copy
+OLD_SYSTEM_FOLDER = "system"             # the data folder before 2.0, in the folder above
 OLD_DATA_DIRS = (Path.home() / ".lakemark",      # the data folder before version 1.11
                  Path.home() / ".pyraceresults")  # before version 1.04
 PROPERTIES_FILE = "properties.xml"
 DEFAULT_TITLE = "LakeMark"               # the program's windows, before a club is chosen
-DEFAULT_OUTPUT_FOLDER = "~/Documents/LakeMark_output"   # for a data folder named with --data
-# earlier defaults: nothing in the program sets the output folder, so a file holding one of these
-# was never given another, and gets the default of this version
+# Before 2.0, the output folder (for exports) when properties.xml did not say: beside a system
+# folder, or for a data folder named with --data; and earlier defaults, which nothing in the
+# program set, so a file holding one of them meant the default.
+OLD_PORTABLE_OUTPUT_FOLDER = "output"
+OLD_DEFAULT_OUTPUT_FOLDER = "~/Documents/LakeMark_output"
 OLD_OUTPUT_FOLDERS = ("~/Documents/raceresult_output", "~/Documents/lakemark_output",
                       "~/Documents/Lakemark_output", "~/Documents/LakeMark_output")
-SYSTEM_FOLDER = "system"                 # beside the program: a portable copy's data folder
-PORTABLE_OUTPUT_FOLDER = "output"        # beside the program, in a portable copy
 # RMBC's logo, made from club_logo.svg. Before 1.05 every copy showed it; now each club has
 # its own, and this one is only given to the RMBC folder made from an old data folder.
 RMBC_LOGO_FILE = Path(__file__).parent.parent / "resources" / "club_logo.png"
@@ -134,50 +131,49 @@ class Settings:
     default_club: str = ""                           # the club chosen last; blank: none yet
     default_rows: int = DEFAULT_ROWS
     default_columns: int = DEFAULT_RACES             # races in a new race day
-    output_folder: str = DEFAULT_OUTPUT_FOLDER       # as written in the file, perhaps with ~
-
-    @property
-    def output_dir(self) -> Path:
-        """The output folder; a relative one is beside the data folder."""
-        return self.data_dir.parent / os.path.expandvars(os.path.expanduser(self.output_folder))
-
-    def club_output_dir(self, abbreviation: str) -> Path:
-        """Where Export HTML writes for a club: a sub folder of the output folder."""
-        return self.output_dir / abbreviation
 
 
 def find_data_dir(program_dir) -> Path:
-    """The system folder beside the program if there is one (a portable or installed copy),
-    otherwise Documents/LakeMark/system."""
-    system = Path(program_dir) / SYSTEM_FOLDER
-    return system if system.is_dir() else DATA_DIR
+    """The program's own folder if it is a portable or installed copy's (properties.xml beside
+    it, or a system folder from before 2.0), otherwise Documents/LakeMark."""
+    program_dir = Path(program_dir)
+    if (program_dir / PROPERTIES_FILE).is_file() or (program_dir / OLD_SYSTEM_FOLDER).is_dir():
+        return program_dir
+    return DATA_DIR
 
 
-def move_old_data_dir(new: Path = DATA_DIR, olds: tuple[Path, ...] = OLD_DATA_DIRS) -> Path:
+def move_old_data_dir(data_dir: Path = DATA_DIR, olds: tuple[Path, ...] = OLD_DATA_DIRS) -> None:
     """Before version 1.11 the data folder was ~/.lakemark (and before 1.04, when the program
-    was called pyraceresults, ~/.pyraceresults). Move the first one found to the new place the
-    first time, so a user keeps their clubs and competitions. Returns the folder to use: the old
-    one if it cannot be moved; the new one, and the old left alone, if both exist."""
-    if new.exists():
-        return new
+    was called pyraceresults, ~/.pyraceresults). Move the first one found to where 1.11 to 1.18
+    kept the data, data_dir/system, so the move to 2.0's layout picks it up. Only for a data
+    folder that has neither: one from 2.0 (properties.xml) nor one from before (system). If it
+    cannot be moved it is left alone."""
+    if (data_dir / PROPERTIES_FILE).exists() or (data_dir / OLD_SYSTEM_FOLDER).exists():
+        return
     for old in olds:
         if old.is_dir():
             try:
-                new.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(old), str(new))
+                data_dir.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(old), str(data_dir / OLD_SYSTEM_FOLDER))
             except OSError:
-                return old
-            break
-    return new
+                pass
+            return
 
 
-def _default_output(data_dir: Path) -> str:
-    return PORTABLE_OUTPUT_FOLDER if data_dir.name == SYSTEM_FOLDER else DEFAULT_OUTPUT_FOLDER
-
-
-def _output_folder(root: ET.Element, data_dir: Path) -> str:
-    folder = (root.findtext("output_folder") or "").strip()
-    return _default_output(data_dir) if not folder or folder in OLD_OUTPUT_FOLDERS else folder
+def old_output_dir(system_dir) -> Path:
+    """The output folder of a data folder from before 2.0 (a system folder): <output_folder> in
+    its properties.xml, the default if it has none. A relative folder is beside the system
+    folder."""
+    system_dir = Path(system_dir)
+    default = (OLD_PORTABLE_OUTPUT_FOLDER if system_dir.name == OLD_SYSTEM_FOLDER
+               else OLD_DEFAULT_OUTPUT_FOLDER)
+    try:
+        folder = (parse_xml(system_dir / PROPERTIES_FILE).findtext("output_folder") or "").strip()
+    except (OSError, ET.ParseError):
+        folder = ""
+    if not folder or folder in OLD_OUTPUT_FOLDERS:
+        folder = default
+    return system_dir.parent / os.path.expandvars(os.path.expanduser(folder))
 
 
 def _number(root: ET.Element, tag: str, default: int, maximum: int) -> int:
@@ -193,7 +189,6 @@ def settings_from_xml(root: ET.Element, data_dir: Path) -> Settings:
         default_club=(root.findtext("default_club") or "").strip(),
         default_rows=_number(root, "default_rows", DEFAULT_ROWS, MAX_PLACES),
         default_columns=_number(root, "default_columns", DEFAULT_RACES, MAX_RACES),
-        output_folder=_output_folder(root, data_dir),
     )
 
 
@@ -202,7 +197,6 @@ def settings_to_xml(settings: Settings) -> ET.Element:
     ET.SubElement(root, "default_club").text = settings.default_club
     ET.SubElement(root, "default_rows").text = str(settings.default_rows)
     ET.SubElement(root, "default_columns").text = str(settings.default_columns)
-    ET.SubElement(root, "output_folder").text = settings.output_folder
     return root
 
 
@@ -236,7 +230,7 @@ def load_settings(data_dir=DATA_DIR) -> Settings:
     """
     data_dir = Path(data_dir)
     path = data_dir / PROPERTIES_FILE
-    defaults = Settings(data_dir, output_folder=_default_output(data_dir))
+    defaults = Settings(data_dir)
     try:
         data_dir.mkdir(parents=True, exist_ok=True)
         if not path.exists() and not save_settings(defaults):

@@ -3,21 +3,25 @@
     path = export_club(club, "CwMBC_club_2026-11-04.zip")
     club = import_club(data_dir, path)
 
-The zip holds the club's folder and every file in it: its details, sailors, classes, logo and
-competitions, with their backups (.bak) and deleted competitions (.cxml.deleted), and its
-report definitions:
+The zip holds the club's folder as it is (model/club.py), but for its output folder (web pages,
+PDFs and CSV files, which can be made again): its details, sailors, classes, logo and report
+definitions, and its competitions, with their backups and deleted competitions:
 
     CwMBC/
-        CwMBCClub.xml
-        CwMBCSail.xml
-        ...
-        reports/
-            Weekly_notice.xml
+        club/
+            CwMBCClub.xml
+            CwMBCSail.xml
+            ...
+            reports/
+                Weekly_notice.xml
+        competitions/
+            DF65_2026.cxml
+            ...
 
 Importing puts the folder into the data folder, where the program finds it like any other club.
-A zip is only imported if it is one club's folder (with its Club.xml) and nothing else: no
-other folders (but its reports folder), no names that lead outside it, and not too big. A club
-that is already there (the same abbreviation, ignoring case) is never overwritten.
+A zip is only imported if it is one club's folder (with its club/<abbreviation>Club.xml) and
+nothing else: only the club's own folders, no names that lead outside it, and not too big. A
+club that is already there (the same abbreviation, ignoring case) is never overwritten.
 """
 
 from __future__ import annotations
@@ -29,13 +33,16 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from ..model.club import REPORTS_FOLDER, Club, abbreviation_problem
+from ..model.club import (CLUB_FOLDER, COMPETITIONS_FOLDER, REPORTS_FOLDER, Club,
+                          abbreviation_problem)
 from .club_store import find_club, load_club
 from .errors import StorageError
 
 MAX_FILES = 2_000                   # a club has a few dozen files
 MAX_BYTES = 200_000_000             # in all, unpacked; a club is well under 1 MB plus its logo
 _SKIPPED = (".tmp",)                # half-written files, never part of a club
+# The folders a zip may hold, inside the club's folder; each holds only files.
+FOLDERS = ((CLUB_FOLDER,), (CLUB_FOLDER, REPORTS_FOLDER), (COMPETITIONS_FOLDER,))
 
 
 def export_filename(club: Club, today: datetime.date | None = None) -> str:
@@ -49,10 +56,9 @@ def export_club(club: Club, path) -> Path:
     tmp = path.with_name(path.name + ".tmp")
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as archive:
-            for file in _files(club.folder):
-                archive.write(file, f"{club.abbreviation}/{file.name}")
-            for file in _files(club.reports_folder):
-                archive.write(file, f"{club.abbreviation}/{REPORTS_FOLDER}/{file.name}")
+            for folder in FOLDERS:
+                for file in _files(club.folder.joinpath(*folder)):
+                    archive.write(file, "/".join((club.abbreviation, *folder, file.name)))
         os.replace(tmp, path)
     except OSError as exc:
         raise StorageError(f"Could not write {path.name}: {exc.strerror or exc}") from exc
@@ -80,20 +86,18 @@ def _club_files(archive: zipfile.ZipFile) -> tuple[str, list[zipfile.ZipInfo]]:
     folders = set()
     for member in members:
         parts = PurePosixPath(member.filename).parts
-        in_reports = len(parts) == 3 and parts[1] == REPORTS_FOLDER
-        if (len(parts) != 2 and not in_reports or "\\" in member.filename
+        if (tuple(parts[1:-1]) not in FOLDERS or "\\" in member.filename
                 or ":" in member.filename or parts[-1] in (".", "..")):
-            raise StorageError("The zip file should hold one club folder with its files "
-                               f"directly in it (and its {REPORTS_FOLDER} folder); it has "
-                               f"{member.filename}.")
+            raise StorageError("The zip file should hold one club folder with its club and "
+                               f"competitions folders; it has {member.filename}.")
         folders.add(parts[0])
     if len(folders) != 1:
         raise StorageError(f"The zip file holds more than one folder: {', '.join(sorted(folders))}.")
     abbreviation = folders.pop()
-    if abbreviation_problem(abbreviation) or f"{abbreviation}/{abbreviation}Club.xml" not in {
-            m.filename for m in members}:
-        raise StorageError(f"The zip file is not a club exported from LakeMark (no "
-                           f"{abbreviation}/{abbreviation}Club.xml in it).")
+    details = f"{abbreviation}/{CLUB_FOLDER}/{abbreviation}Club.xml"
+    if abbreviation_problem(abbreviation) or details not in {m.filename for m in members}:
+        raise StorageError(f"The zip file is not a club exported from LakeMark (no {details} "
+                           "in it).")
     return abbreviation, members
 
 
@@ -122,8 +126,8 @@ def import_club(data_dir, path) -> Club:
                 folder.mkdir()
                 for member in members:
                     parts = PurePosixPath(member.filename).parts
-                    place = folder.joinpath(*parts[1:])     # the file, or reports/ and the file
-                    place.parent.mkdir(exist_ok=True)
+                    place = folder.joinpath(*parts[1:])     # in club/, club/reports/ ...
+                    place.parent.mkdir(parents=True, exist_ok=True)
                     with archive.open(member) as source, open(place, "wb") as copy:
                         shutil.copyfileobj(source, copy)
                 os.replace(folder, target)

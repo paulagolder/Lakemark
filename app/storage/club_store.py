@@ -1,16 +1,18 @@
 """club_store.py - the clubs in the data folder: finding, creating and changing them.
 
-Each club is a folder in the data folder, holding <abbreviation>Club.xml (see model/club.py):
+Each club is a folder in the data folder, holding club/<abbreviation>Club.xml (see
+model/club.py):
 
     <club>
       <title>Rugeley Model Boat Club</title>
     </club>
 
-A sub folder without its Club.xml is not a club, and is left alone.
+A folder without it is not a club, and is left alone: the data folder may hold other things
+too (a portable copy's program, the settings, the data from before 2.0).
 
 Before version 1.05 the data folder held one club's files (RMBC's) directly:
 RMBCSail.xml, yachtclasses.xml and the competitions. convert_old_folder moves them into an
-RMBC club folder the first time 1.05 runs.
+RMBC club (since 2.0, straight into its club and competitions folders).
 
 A new installation, a data folder with no settings and no clubs yet, starts with a sample club
 (add_sample_club): LMBC, the LakeMark Model Boat Club, with six DF95 sailors (pirates and
@@ -94,6 +96,11 @@ def create_club(data_dir, abbreviation: str, title: str = "") -> Club:
     save_club(club)
     save_members(MemberList(), club.sailors_file)
     save_boat_classes(BoatClassList(DEFAULT_BOAT_CLASSES), club.classes_file)
+    try:
+        club.competitions_folder.mkdir(exist_ok=True)
+        club.output_folder.mkdir(exist_ok=True)
+    except OSError as exc:
+        raise StorageError(f"Could not make the club's folders: {exc.strerror or exc}") from exc
     return club
 
 
@@ -139,11 +146,12 @@ def has_old_files(data_dir) -> bool:
 
 
 def is_new_data_dir(data_dir) -> bool:
-    """Whether the data folder is a new installation's: no settings, no clubs and no files from
-    before 1.05 (it may not exist yet, or hold only a portable copy's README)."""
+    """Whether the data folder is a new installation's: no settings, no clubs, no data from
+    before 2.0 (a system folder) and no files from before 1.05 (it may not exist yet, or hold
+    only a portable copy's program and README)."""
     data_dir = Path(data_dir)
     return (not (data_dir / "properties.xml").exists() and not list_clubs(data_dir)
-            and not has_old_files(data_dir))
+            and not (data_dir / "system").exists() and not has_old_files(data_dir))
 
 
 def add_sample_club(data_dir, sample: Path = SAMPLE_CLUB_FOLDER) -> Club | None:
@@ -158,32 +166,37 @@ def add_sample_club(data_dir, sample: Path = SAMPLE_CLUB_FOLDER) -> Club | None:
     return load_club(target)
 
 
-def convert_old_folder(data_dir, title: str = "", logo: Path | None = None) -> Club | None:
-    """Move a data folder from before 1.05 into a club folder for RMBC: RMBCSail.xml,
-    yachtclasses.xml (as RMBCClasses.xml) and the competitions, each with its backup. The
-    club gets title, and a copy of logo.
+def convert_old_folder(data_dir, title: str = "", logo: Path | None = None,
+                       source=None) -> Club | None:
+    """Move a data folder from before 1.05 (source, by default data_dir itself) into an RMBC
+    club in data_dir: RMBCSail.xml and yachtclasses.xml (as RMBCClasses.xml) into its club
+    folder, and the competitions into its competitions folder, each with its backup. The club
+    gets title, and a copy of logo.
 
     Returns the RMBC club, or None if there was nothing to move. Raises StorageError; whatever
     was moved before the error stays moved, and the rest is moved the next time.
     """
     data_dir = Path(data_dir)
-    if not has_old_files(data_dir):
+    source = data_dir if source is None else Path(source)
+    if not has_old_files(source):
         return None
     club = find_club(data_dir, OLD_CLUB)
     if club is None:
         club = Club(OLD_CLUB, data_dir / OLD_CLUB, title)
         save_club(club)
-    moves = [(data_dir / OLD_SAILORS_FILE, club.sailors_file),
-             (data_dir / OLD_CLASSES_FILE, club.classes_file)]
+    moves = [(source / OLD_SAILORS_FILE, club.sailors_file),
+             (source / OLD_CLASSES_FILE, club.classes_file)]
     moves = [(old.with_name(old.name + end), new.with_name(new.name + end))
              for old, new in moves for end in ("", ".bak")]
-    moves += [(path, club.folder / path.name) for path in sorted(data_dir.glob(OLD_COMPETITIONS))]
+    moves += [(path, club.competitions_folder / path.name)
+              for path in sorted(source.glob(OLD_COMPETITIONS))]
     for old, new in moves:
         if not old.is_file():
             continue
         if new.exists():
-            raise StorageError(f"Cannot move {old.name} into {club.folder}: it already has one.")
+            raise StorageError(f"Cannot move {old.name} into {new.parent}: it already has one.")
         try:
+            new.parent.mkdir(parents=True, exist_ok=True)
             os.replace(old, new)
         except OSError as exc:
             raise StorageError(f"Could not move {old.name}: {exc.strerror or exc}") from exc

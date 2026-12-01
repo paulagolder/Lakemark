@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Start the program:
 
-    python main.py                   (opens the default club, in Documents/LakeMark/system)
+    python main.py                   (opens the default club, in Documents/LakeMark)
     python main.py --club CwMBC      (opens that club instead: one launcher for each club)
     python main.py --version         (prints the version and its date)
     python main.py --data FOLDER     (uses FOLDER as the data folder instead)
 
-A portable or installed copy has a system folder beside the program file, and uses that as its
-data folder (see storage/settings_store.py).
+A portable or installed copy has properties.xml beside the program file, and uses that folder
+as its data folder (see storage/settings_store.py).
 
 The Windows program file has no console (it is built --windowed), so there --version and --help
 show their text in a message box instead of printing it.
@@ -56,8 +56,8 @@ def main(argv: list[str] | None = None) -> None:
     parser = _Parser(prog=PROGRAM, description="LakeMark: race results for RC yachts.")
     parser.add_argument("-V", "--version", action=_VersionAction)
     parser.add_argument("--data", metavar="FOLDER", type=Path,
-                        help="the data folder (default: a system folder beside the program, "
-                             "otherwise Documents/LakeMark/system)")
+                        help="the data folder (default: the program's own folder if "
+                             "properties.xml is beside it, otherwise Documents/LakeMark)")
     parser.add_argument("--club", metavar="ABBREVIATION",
                         help="the club to open, such as RMBC or CwMBC (default: the club "
                              "chosen with Club > Open with ... when the program starts)")
@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> None:
     from app.ui.start import run                    # only once a window is wanted
     data_dir = args.data or find_data_dir(program_dir())
     if data_dir == DATA_DIR:
-        data_dir = move_old_data_dir()
+        move_old_data_dir()
     run(data_dir, args.club)
 
 

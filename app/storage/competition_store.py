@@ -186,7 +186,7 @@ def save_competition(comp: Competition, path) -> None:
 
     A failure part-way through cannot leave a half-written competition file. Raises StorageError.
     """
-    write_xml(competition_to_xml(comp), Path(path))
+    write_xml(competition_to_xml(comp), Path(path), make_folder=True)
 
 
 def load_competition(path) -> Competition:

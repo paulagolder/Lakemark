@@ -54,13 +54,12 @@ def about_facts(settings: Settings, club: Club | None) -> list[tuple[str, str]]:
         facts += [
             ("Club", club.abbreviation if club.title == club.abbreviation
              else f"{club.abbreviation}: {club.title}"),
-            ("Competitions", str(sum(1 for _ in list_competitions(club.folder)))),
+            ("Competitions", str(sum(1 for _ in list_competitions(club.competitions_folder)))),
             ("Club folder", str(club.folder)),
+            ("Output folder", str(club.output_folder)),
         ]
     facts += [
         ("Data folder", str(settings.data_dir)),
-        ("Output folder", str(settings.output_dir if club is None
-                              else settings.club_output_dir(club.abbreviation))),
         ("Program", str(Path(sys.executable if getattr(sys, "frozen", False) else sys.argv[0])
                         .resolve())),
     ]

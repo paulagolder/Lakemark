@@ -23,8 +23,8 @@ from ..model.club import Club
 from ..storage.club_store import (add_sample_club, convert_old_folder, find_club,
                                   has_old_files, is_new_data_dir, list_clubs)
 from ..storage.errors import StorageError
-from ..storage.settings_store import (DEFAULT_TITLE, RMBC_LOGO_FILE, Settings, load_settings,
-                                      old_title, save_settings)
+from ..storage.settings_store import (DEFAULT_TITLE, OLD_SYSTEM_FOLDER, RMBC_LOGO_FILE, Settings,
+                                      load_settings, old_title, save_settings)
 from .app_icon import APP_CLASS, set_app_icon
 from .club_dialog import NewClubDialog
 from .front_window import FrontWindow
@@ -36,6 +36,14 @@ def run(data_dir, club: str | None = None) -> None:
     root.withdraw()
     set_app_icon(root)
     root.title(DEFAULT_TITLE)
+    if (data_dir / OLD_SYSTEM_FOLDER).is_dir():
+        # Data from before 2.0, which this version cannot move yet (its upgrade is still to
+        # come): leave it untouched rather than start beside it.
+        messagebox.showerror(DEFAULT_TITLE, f"{data_dir} holds data from before LakeMark 2.0 "
+                             f"(its {OLD_SYSTEM_FOLDER} folder), which this test version cannot "
+                             "move yet. Nothing has been changed.", parent=root)
+        root.destroy()
+        return
     try:
         new = is_new_data_dir(data_dir)
         settings = load_settings(data_dir)

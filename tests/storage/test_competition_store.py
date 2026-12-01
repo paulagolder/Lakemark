@@ -85,9 +85,14 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), before)
         self.assertFalse(self.path.with_name(self.path.name + ".tmp").exists())
 
-    def test_save_to_missing_folder_is_a_storage_error(self):
+    def test_save_makes_a_missing_folder(self):
+        save_competition(sample(), self.dir / "competitions" / "x.cxml")
+        self.assertTrue((self.dir / "competitions" / "x.cxml").is_file())
+
+    def test_save_where_it_cannot_is_a_storage_error(self):
+        (self.dir / "nope").write_text("a file, not a folder")
         with self.assertRaises(StorageError):
-            save_competition(sample(), self.dir / "nope" / "x.xml")
+            save_competition(sample(), self.dir / "nope" / "x.cxml")
 
     def test_missing_file(self):
         with self.assertRaises(StorageError):

@@ -16,17 +16,17 @@ class AboutTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp) / "data"
             folder = data / "CwMBC"
-            folder.mkdir(parents=True)
-            (folder / "a.cxml").write_text('<competition year="2026" name="A" classes="df65" />')
-            (folder / "b.cxml").write_text("not a competition")      # listed all the same
-            settings = Settings(data, output_folder=str(Path(tmp) / "out"))
-            facts = dict(about_facts(settings, Club("CwMBC", folder, "Chasewater MBC")))
+            (folder / "competitions").mkdir(parents=True)
+            (folder / "competitions" / "a.cxml").write_text(
+                '<competition year="2026" name="A" classes="df65" />')
+            (folder / "competitions" / "b.cxml").write_text("not a competition")   # still listed
+            facts = dict(about_facts(Settings(data), Club("CwMBC", folder, "Chasewater MBC")))
         self.assertEqual(facts["Version"], __version__)
         self.assertEqual(facts["Club"], "CwMBC: Chasewater MBC")
         self.assertEqual(facts["Competitions"], "2")
         self.assertEqual(facts["Club folder"], str(folder))
         self.assertEqual(facts["Data folder"], str(data))
-        self.assertEqual(facts["Output folder"], str(Path(tmp) / "out" / "CwMBC"))
+        self.assertEqual(facts["Output folder"], str(folder / "output"))
 
     def test_club_without_title(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -36,11 +36,10 @@ class AboutTests(unittest.TestCase):
 
     def test_no_club_chosen(self):
         with tempfile.TemporaryDirectory() as tmp:
-            settings = Settings(Path(tmp), output_folder=str(Path(tmp) / "out"))
-            facts = dict(about_facts(settings, None))
+            facts = dict(about_facts(Settings(Path(tmp)), None))
         self.assertEqual(facts["Club"], "none chosen")
         self.assertNotIn("Club folder", facts)
-        self.assertEqual(facts["Output folder"], str(Path(tmp) / "out"))
+        self.assertNotIn("Output folder", facts)                  # each club has its own
 
     def test_help(self):
         text = help_text()

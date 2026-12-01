@@ -29,10 +29,13 @@ class ClubTests(unittest.TestCase):
     def test_file_names(self):
         club = Club("CwMBC", Path("data") / "CwMBC")
         self.assertEqual(club.title, "CwMBC")                         # no title: the abbreviation
-        self.assertEqual(club.details_file, Path("data", "CwMBC", "CwMBCClub.xml"))
-        self.assertEqual(club.sailors_file, Path("data", "CwMBC", "CwMBCSail.xml"))
-        self.assertEqual(club.classes_file, Path("data", "CwMBC", "CwMBCClasses.xml"))
-        self.assertEqual(club.logo_file(".png"), Path("data", "CwMBC", "CwMBCLogo.png"))
+        self.assertEqual(club.details_file, Path("data", "CwMBC", "club", "CwMBCClub.xml"))
+        self.assertEqual(club.sailors_file, Path("data", "CwMBC", "club", "CwMBCSail.xml"))
+        self.assertEqual(club.classes_file, Path("data", "CwMBC", "club", "CwMBCClasses.xml"))
+        self.assertEqual(club.logo_file(".png"), Path("data", "CwMBC", "club", "CwMBCLogo.png"))
+        self.assertEqual(club.reports_folder, Path("data", "CwMBC", "club", "reports"))
+        self.assertEqual(club.competitions_folder, Path("data", "CwMBC", "competitions"))
+        self.assertEqual(club.output_folder, Path("data", "CwMBC", "output"))
         self.assertIsNone(club.logo)                                  # no logo file
 
     def test_is_called_ignores_case(self):
@@ -42,7 +45,7 @@ class ClubTests(unittest.TestCase):
     def test_abbreviation(self):
         for good in ("RMBC", "CwMBC", "C1"):
             self.assertIsNone(abbreviation_problem(good))
-        for bad in ("", "Chase water", "../x", "R.M.B.C", "A" * 11):
+        for bad in ("", "Chase water", "../x", "R.M.B.C", "A" * 11, "system", "Output", "BACKUPS"):
             self.assertIsNotNone(abbreviation_problem(bad), bad)
 
 
@@ -58,6 +61,14 @@ class ClubStoreTests(unittest.TestCase):
         self.assertEqual(load_members(club.sailors_file).sailors, [])
         self.assertEqual(load_boat_classes(club.classes_file).classes, DEFAULT_BOAT_CLASSES)
         self.assertEqual(load_club(club.folder).title, "Chasewater Model Boat Club")
+        self.assertEqual(sorted(p.name for p in club.folder.iterdir()),
+                         ["club", "competitions", "output"])
+
+    def test_a_folder_without_club_details_is_not_a_club(self):
+        (self.dir / "RMBC").mkdir()
+        (self.dir / "RMBC" / "RMBCClub.xml").write_text("<club/>")    # before 2.0: not in club/
+        (self.dir / "output").mkdir()
+        self.assertEqual(list_clubs(self.dir), [])
 
     def test_create_refuses_bad_or_repeated_abbreviations(self):
         create_club(self.dir, "CwMBC")
@@ -88,10 +99,10 @@ class ClubStoreTests(unittest.TestCase):
         png, gif = self.dir / "chasewater.PNG", self.dir / "chasewater.gif"
         png.write_bytes(b"png")
         gif.write_bytes(b"gif")
-        self.assertEqual(set_logo(club, png), self.dir / "CwMBC" / "CwMBCLogo.png")
+        self.assertEqual(set_logo(club, png), self.dir / "CwMBC" / "club" / "CwMBCLogo.png")
         self.assertEqual(club.logo.read_bytes(), b"png")
         set_logo(club, gif)                               # replaces the PNG
-        self.assertEqual(club.logo, self.dir / "CwMBC" / "CwMBCLogo.gif")
+        self.assertEqual(club.logo, self.dir / "CwMBC" / "club" / "CwMBCLogo.gif")
         self.assertFalse(club.logo_file(".png").exists())
         remove_logo(club)
         self.assertIsNone(club.logo)
@@ -130,16 +141,29 @@ class ConvertOldFolderTests(unittest.TestCase):
         club = convert_old_folder(self.dir, "Rugeley Model Boat Club", logo)
         self.assertEqual((club.abbreviation, club.title), ("RMBC", "Rugeley Model Boat Club"))
         self.assertFalse(has_old_files(self.dir))
-        self.assertEqual(sorted(p.name for p in club.folder.iterdir()),
-                         ["DF95_2026.cxml", "DF95_2026.cxml.bak", "Old.cxml.deleted", "RMBCClasses.xml",
-                          "RMBCClub.xml", "RMBCLogo.png", "RMBCSail.xml", "RMBCSail.xml.bak"])
+        self.assertEqual(sorted(p.name for p in club.club_folder.iterdir()),
+                         ["RMBCClasses.xml", "RMBCClub.xml", "RMBCLogo.png", "RMBCSail.xml",
+                          "RMBCSail.xml.bak"])
+        self.assertEqual(sorted(p.name for p in club.competitions_folder.iterdir()),
+                         ["DF95_2026.cxml", "DF95_2026.cxml.bak", "Old.cxml.deleted"])
         self.assertEqual(sorted(p.name for p in self.dir.iterdir() if p.is_file()),
                          ["logo.png", "notes.txt", "properties.xml"])     # left where they were
         self.assertEqual(load_members(club.sailors_file).sailors[0].name, "Ann Smith")
         self.assertEqual(load_boat_classes(club.classes_file).names(), ["IOM"])
-        [(_, competition, _)] = list_competitions(club.folder)
+        [(_, competition, _)] = list_competitions(club.competitions_folder)
         self.assertEqual(competition.name, "DF95 2026")
         self.assertEqual(find_club(self.dir, "RMBC"), club)
+
+    def test_from_another_folder(self):
+        old = self.dir / "system"                       # where step 4 finds pre-1.05 files
+        old.mkdir()
+        (old / "RMBCSail.xml").write_text(OLD_SAILORS, encoding="utf-8")
+        (old / "DF95_2026.cxml").write_text(OLD_COMPETITION, encoding="utf-8")
+        club = convert_old_folder(self.dir, source=old)
+        self.assertEqual(club.folder, self.dir / "RMBC")
+        self.assertTrue(club.sailors_file.is_file())
+        self.assertTrue((club.competitions_folder / "DF95_2026.cxml").is_file())
+        self.assertFalse(has_old_files(old))
 
     def test_nothing_to_move(self):
         self.write("properties.xml", "<properties/>")
