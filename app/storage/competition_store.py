@@ -5,7 +5,8 @@ sail numbers of its finishers in finishing order (the first <sail> came 1st):
 
     <competition year="2026" name="Victoria_df65_competition_2026"
                  fullname="Victoria and DF65 Summer Series 2026" racecount="24"
-                 directory="Victoria2026" classes="df65,victoria" version="3">
+                 directory="Victoria2026" classes="df65,victoria" races="4" rows="5"
+                 version="3">
       <raceday name="Race day 1" date="2026-10-10" version="4" saved="2026-10-12T18:02">
         <race name="Race A">
           <sail>12</sail>
@@ -19,7 +20,9 @@ sail numbers of its finishers in finishing order (the first <sail> came 1st):
 
 classes is a list separated by commas of the class ids (keys) from the club's classes file.
 fullname (free text, shown in place of the name) and racecount (the best races that count for
-each boat) may be left out, and directory defaults to one made from the name. Every race day is open to all the competition's classes. A
+each boat) may be left out, and directory defaults to one made from the name. races and rows
+are the size a new race day starts with; left out (as before version 2.1), the club's. Every
+race day is open to all the competition's classes. A
 clubs="..." from before version 1.05 (when a competition could limit which clubs' sailors
 raced) is ignored: a competition is in its club's folder, and its sailors are that club's.
 
@@ -46,6 +49,7 @@ import xml.etree.ElementTree as ET  # nosec B405
 from pathlib import Path
 
 from ..model.competition import Competition, safe_file_name, split_list
+from ..model.limits import MAX_PLACES, MAX_RACES
 from ..model.race import Race, race_name
 from ..model.race_day import RaceDay
 from .errors import StorageError
@@ -69,8 +73,12 @@ def competition_to_xml(comp: Competition) -> ET.Element:
         attributes["fullname"] = comp.full_name
     if comp.race_count is not None:
         attributes["racecount"] = str(comp.race_count)
-    attributes.update({"directory": comp.directory, "classes": ",".join(comp.classes),
-                       "version": FORMAT_VERSION})
+    attributes.update({"directory": comp.directory, "classes": ",".join(comp.classes)})
+    if comp.races is not None:
+        attributes["races"] = str(comp.races)
+    if comp.rows is not None:
+        attributes["rows"] = str(comp.rows)
+    attributes["version"] = FORMAT_VERSION
     root = ET.Element("competition", {key: _clean(value) for key, value in attributes.items()})
     for day in comp.race_days:
         day_attributes = {"name": _clean(day.name)}
@@ -135,9 +143,18 @@ def _competition_details(root: ET.Element) -> Competition:
 
     try:
         return Competition(name, year, classes, race_count, root.get("directory", ""),
-                           full_name=root.get("fullname", ""))
+                           full_name=root.get("fullname", ""),
+                           races=_size(root.get("races"), MAX_RACES),
+                           rows=_size(root.get("rows"), MAX_PLACES))
     except ValueError as exc:
         raise StorageError(str(exc)) from exc
+
+
+def _size(text: str | None, maximum: int) -> int | None:
+    """races="4" or rows="5", the size of a new race day; missing or not a number from 1 to
+    maximum: None (the club's)."""
+    text = (text or "").strip()
+    return int(text) if text.isdigit() and 1 <= int(text) <= maximum else None
 
 
 def _version(text: str | None) -> int:

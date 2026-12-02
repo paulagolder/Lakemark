@@ -2,12 +2,14 @@
 club's title and logo.
 
     club = ChooseClubDialog(parent, data_dir, current).show()   # the Club chosen, or None
-    club = NewClubDialog(parent, data_dir).show()           # the new Club (made on disk), or None
-    changed = ClubDetailsDialog(parent, club).show()        # True if the title or logo changed
+    club = NewClubDialog(parent, data_dir, size=...).show() # the new Club (made on disk), or None
+    changed = ClubDetailsDialog(parent, club, size).show()  # True if anything changed
 
 A club's abbreviation names its folder and files, so it cannot be changed once the club is
 made. The logo is a PNG or GIF picture; it is copied into the club's folder, and shown at the
-top of the windows and on exported web pages.
+top of the windows and on exported web pages. A club also has the size (races and rows) that
+its new competitions' race days start with: a new club starts with the settings' (size), and a
+club from before clubs had their own goes by them.
 """
 
 from __future__ import annotations
@@ -17,8 +19,10 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from ..model.club import MAX_ABBREVIATION, Club
+from ..model.limits import new_race_day_size
 from ..storage.club_store import create_club, list_clubs, remove_logo, save_club, set_logo
 from ..storage.errors import StorageError
+from .race_day_size import HINT_TEXT, RaceDaySizeFields
 
 HINT = {"foreground": "gray40"}
 LOGO_HEIGHT = 64                 # a bigger logo is shown smaller in the windows
@@ -100,7 +104,8 @@ class ChooseClubDialog(tk.Toplevel):
 
 
 class NewClubDialog(tk.Toplevel):
-    def __init__(self, parent: tk.Misc, data_dir, abbreviation: str = "", message: str = ""):
+    def __init__(self, parent: tk.Misc, data_dir, abbreviation: str = "", message: str = "",
+                 size: tuple[int, int] | None = None):
         super().__init__(parent)
         self.data_dir = Path(data_dir)
         self.title("New club")
@@ -127,11 +132,15 @@ class NewClubDialog(tk.Toplevel):
                                                                    padx=(8, 0), pady=(4, 0))
         ttk.Label(frame, text="shown on windows and web pages; blank: the abbreviation",
                   **HINT).grid(row=4, column=1, sticky="w", padx=(8, 0))
+        ttk.Label(frame, text="New race days:").grid(row=5, column=0, sticky="w", pady=(4, 0))
+        self.size_fields = RaceDaySizeFields(frame, new_race_day_size(size or (None, None)))
+        self.size_fields.grid(row=5, column=1, sticky="w", padx=(8, 0), pady=(4, 0))
+        ttk.Label(frame, text=HINT_TEXT, **HINT).grid(row=6, column=1, sticky="w", padx=(8, 0))
         ttk.Label(frame, text="The logo can be added afterwards, with Club > club details.",
-                  **HINT).grid(row=5, column=0, columnspan=2, sticky="w", pady=(10, 0))
+                  **HINT).grid(row=7, column=0, columnspan=2, sticky="w", pady=(10, 0))
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=6, column=0, columnspan=2, pady=(14, 0))
+        buttons.grid(row=8, column=0, columnspan=2, pady=(14, 0))
         ttk.Button(buttons, text="OK", command=self._ok).pack(side="left", padx=4)
         ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="left", padx=4)
         self.bind("<Return>", lambda e: self._ok())
@@ -139,8 +148,10 @@ class NewClubDialog(tk.Toplevel):
 
     def _ok(self) -> None:
         try:
-            self.result = create_club(self.data_dir, self.abbreviation_var.get(), self.title_var.get())
-        except StorageError as exc:
+            size = self.size_fields.get()
+            self.result = create_club(self.data_dir, self.abbreviation_var.get(),
+                                      self.title_var.get(), size)
+        except (ValueError, StorageError) as exc:
             messagebox.showwarning("New club", str(exc), parent=self)
             return
         self.destroy()
@@ -154,7 +165,7 @@ class NewClubDialog(tk.Toplevel):
 
 
 class ClubDetailsDialog(tk.Toplevel):
-    def __init__(self, parent: tk.Misc, club: Club):
+    def __init__(self, parent: tk.Misc, club: Club, size: tuple[int, int] | None = None):
         super().__init__(parent)
         self.club = club
         self.title(f"{club.abbreviation} club details")
@@ -185,9 +196,17 @@ class ClubDetailsDialog(tk.Toplevel):
         self.remove_button.pack(side="left", padx=4)
         ttk.Label(frame, text="a PNG or GIF picture; it is copied into the club's folder",
                   **HINT).grid(row=4, column=1, sticky="w", padx=(8, 0))
+        # the club's own size for new race days, or else the settings' (size)
+        ttk.Label(frame, text="New race days:").grid(row=5, column=0, sticky="w", pady=(8, 0))
+        self.size_fields = RaceDaySizeFields(frame, new_race_day_size(club.size,
+                                                                      size or (None, None)))
+        self.size_fields.grid(row=5, column=1, sticky="w", padx=(8, 0), pady=(8, 0))
+        ttk.Label(frame, text=HINT_TEXT + "\n(each new competition starts with these)",
+                  **HINT).grid(row=6, column=1, sticky="w", padx=(8, 0))
+        self._start_size = self.size_fields.get()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=5, column=0, columnspan=2, pady=(14, 0))
+        buttons.grid(row=7, column=0, columnspan=2, pady=(14, 0))
         ttk.Button(buttons, text="OK", command=self._ok).pack(side="left", padx=4)
         ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="left", padx=4)
         self.bind("<Return>", lambda e: self._ok())
@@ -235,12 +254,20 @@ class ClubDetailsDialog(tk.Toplevel):
 
     def _ok(self) -> None:
         title = self.title_var.get().strip() or self.club.abbreviation
-        if title != self.club.title:
-            old, self.club.title = self.club.title, title
+        try:
+            size = self.size_fields.get()
+        except ValueError as exc:
+            messagebox.showwarning("Club details", str(exc), parent=self)
+            return
+        if title != self.club.title or size != self._start_size:
+            old = self.club.title, self.club.races, self.club.rows
+            self.club.title = title
+            if size != self._start_size:
+                self.club.races, self.club.rows = size
             try:
                 save_club(self.club)
             except StorageError as exc:
-                self.club.title = old
+                self.club.title, self.club.races, self.club.rows = old
                 messagebox.showerror("Club details", str(exc), parent=self)
                 return
             self.changed = True

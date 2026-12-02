@@ -9,6 +9,7 @@
                 such as ["df65", "victoria"]; every race day is open to all of them
     race_count  each boat's best race_count races count towards its points (None: all of them)
     directory   the sub folder of the output folder that Export HTML writes into
+    races, rows the size a new race day starts with (None: the club's)
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ import re
 from dataclasses import dataclass, field
 
 from .boat_class import class_key
-from .limits import MAX_RACE_DAYS, MAX_YEAR, MIN_YEAR
+from .limits import MAX_RACE_DAYS, MAX_YEAR, MIN_YEAR, size_problem
 from .race_day import RaceDay, dated_name
 
 
@@ -41,6 +42,8 @@ class Competition:
     directory: str = ""
     race_days: list[RaceDay] = field(default_factory=list)
     full_name: str = ""
+    races: int | None = None
+    rows: int | None = None
 
     def __post_init__(self):
         self.name = (self.name or "").strip()
@@ -60,6 +63,13 @@ class Competition:
         self.directory = safe_file_name((self.directory or "").strip() or self.name, "competition")
         if len(self.race_days) > MAX_RACE_DAYS:
             raise ValueError(f"A competition can have at most {MAX_RACE_DAYS} race days.")
+        problem = size_problem(self.races, self.rows)
+        if problem:
+            raise ValueError(problem)
+
+    @property
+    def size(self) -> tuple[int | None, int | None]:
+        return self.races, self.rows
 
     @property
     def title(self) -> str:
@@ -103,16 +113,17 @@ class Competition:
         return self.race_days.pop(index)
 
     def with_details(self, details: Competition) -> Competition:
-        """A copy with the name, full name, year, classes, race count and directory of details,
-        and this competition's race days."""
+        """A copy with the name, full name, year, classes, race count, directory and new race
+        days' size of details, and this competition's race days."""
         return Competition(details.name, details.year, details.classes, details.race_count,
-                           details.directory, self.race_days, details.full_name)
+                           details.directory, self.race_days, details.full_name,
+                           details.races, details.rows)
 
     def same_details(self, other: Competition) -> bool:
         return ((self.name, self.full_name, self.year, self.classes, self.race_count,
-                 self.directory)
+                 self.directory, self.races, self.rows)
                 == (other.name, other.full_name, other.year, other.classes, other.race_count,
-                    other.directory))
+                    other.directory, other.races, other.rows))
 
 
 def _unique(names: list[str]) -> list[str]:

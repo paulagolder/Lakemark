@@ -148,6 +148,15 @@ class StorageTests(unittest.TestCase):
         self.assertEqual((loaded.full_name, loaded.title, loaded.name),
                          ("DF95 Summer Series & Cup", "DF95 Summer Series & Cup", "DF95_2026"))
 
+    def test_new_race_day_size(self):
+        comp = Competition("DF95_2026", 2026, ["DF95"], races=6, rows=12)
+        save_competition(comp, self.path)
+        self.assertIn('races="6" rows="12"', self.path.read_text(encoding="utf-8"))
+        self.assertEqual(load_competition(self.path).size, (6, 12))
+        # left out (before 2.1), or not a number within the limits: the club's
+        self.write('<competition year="2026" name="A" classes="DF95" races="9" rows="x" />')
+        self.assertEqual(load_competition(self.path).size, (None, None))
+
     def test_reads_details(self):
         xml = ('<competition  year="2026"  name= "Victoria_df65_competition_2026" racecount = "24" '
                'clubs = "RMBC" directory = "Victoria2026" classes = "df65,victoria">'

@@ -29,6 +29,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from ..model.club import Club
+from ..model.limits import new_race_day_size
 from ..services.session import CompetitionSession
 from ..storage.competition_store import (
     delete_competition,
@@ -257,7 +258,8 @@ class FrontWindow(tk.Tk):
         if self.club is None:
             return
         boat_classes = self._boat_classes()
-        competition = CompetitionDialog(self, boat_classes=boat_classes).show()
+        competition = CompetitionDialog(self, boat_classes=boat_classes,
+                                        size=self._club_size()).show()
         if competition is None:
             return
         path = self.club.competitions_folder / suggested_filename(competition)
@@ -299,7 +301,8 @@ class FrontWindow(tk.Tk):
             messagebox.showerror(title, str(exc), parent=self)
             return
         details = CompetitionDialog(self, title=title, competition=competition,
-                                    boat_classes=self._boat_classes(), path=path).show()
+                                    boat_classes=self._boat_classes(), path=path,
+                                    size=self._club_size()).show()
         if details is None or details.same_details(competition):
             return
         try:
@@ -340,6 +343,10 @@ class FrontWindow(tk.Tk):
 
     def edit_boat_classes(self) -> None:
         BoatClassesWindow(self, self.club).show()
+
+    def _club_size(self) -> tuple[int, int]:
+        """The races and rows a new competition's race days start with: the club's."""
+        return new_race_day_size(self.club.size, self.settings.size)
 
     def _boat_classes(self):
         return boat_classes_or_defaults(self.club.classes_file)
@@ -409,12 +416,12 @@ class FrontWindow(tk.Tk):
             self.switch_club(club)
 
     def new_club(self) -> None:
-        club = NewClubDialog(self, self.settings.data_dir).show()
+        club = NewClubDialog(self, self.settings.data_dir, size=self.settings.size).show()
         if club is not None:
             self.switch_club(club)
 
     def edit_club(self) -> None:
-        if ClubDetailsDialog(self, self.club).show():
+        if ClubDetailsDialog(self, self.club, self.settings.size).show():
             self._show_club()
 
     def export_club(self, older: bool = False) -> None:

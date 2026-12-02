@@ -94,6 +94,17 @@ class ClubStoreTests(unittest.TestCase):
         club.details_file.write_text("<club><title>", encoding="utf-8")   # broken: abbreviation
         self.assertEqual(find_club(self.dir, "RMBC").title, "RMBC")
 
+    def test_new_race_day_size(self):
+        club = create_club(self.dir, "RMBC", size=(6, 12))
+        self.assertEqual(find_club(self.dir, "RMBC").size, (6, 12))
+        club.races, club.rows = 3, 8
+        save_club(club)
+        self.assertEqual(find_club(self.dir, "RMBC").size, (3, 8))
+        # a club from before 2.1 has none: it goes by the settings'
+        club.details_file.write_text("<club><title>R</title></club>", encoding="utf-8")
+        self.assertEqual(find_club(self.dir, "RMBC").size, (None, None))
+        self.assertEqual(create_club(self.dir, "CwMBC").size, (None, None))
+
     def test_logo(self):
         club = create_club(self.dir, "CwMBC")
         png, gif = self.dir / "chasewater.PNG", self.dir / "chasewater.gif"

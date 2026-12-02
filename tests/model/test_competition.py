@@ -2,7 +2,7 @@ import datetime
 import unittest
 
 from app.model.competition import Competition, safe_file_name, split_list
-from app.model.limits import MAX_RACE_DAYS
+from app.model.limits import DEFAULT_RACES, DEFAULT_ROWS, MAX_RACE_DAYS, new_race_day_size
 from app.model.race_day import RaceDay, default_races
 
 
@@ -115,6 +115,19 @@ class CompetitionTests(unittest.TestCase):
         self.assertTrue(changed.same_details(comp(name="Renamed", race_count=None)))
         self.assertFalse(changed.same_details(c))
         self.assertEqual(c.with_details(comp(classes=["victoria"])).race_days, c.race_days)
+        resized = c.with_details(comp(races=6, rows=10))
+        self.assertEqual(resized.size, (6, 10))
+        self.assertFalse(resized.same_details(c))
+
+    def test_new_race_day_size(self):
+        self.assertEqual(comp().size, (None, None))              # the club's
+        for races, rows in ((0, 5), (7, 5), (4, 16), (True, 5)):
+            with self.assertRaises(ValueError):
+                comp(races=races, rows=rows)
+        # the nearest that is set: the competition's, the club's, the settings'
+        self.assertEqual(new_race_day_size((None, 8), (6, 12), (4, 5)), (6, 8))
+        self.assertEqual(new_race_day_size((None, None), (None, None), (3, 7)), (3, 7))
+        self.assertEqual(new_race_day_size(), (DEFAULT_RACES, DEFAULT_ROWS))
 
 
 if __name__ == "__main__":

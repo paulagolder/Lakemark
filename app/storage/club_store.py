@@ -5,7 +5,11 @@ model/club.py):
 
     <club>
       <title>Rugeley Model Boat Club</title>
+      <races>4</races>          the size of a new competition's race days
+      <rows>5</rows>
     </club>
+
+races and rows are left out by clubs from before version 2.1: they go by the settings'.
 
 A folder without it is not a club, and is left alone: the data folder may hold other things
 too (a portable copy's program, the settings, the data from before 2.0).
@@ -17,7 +21,8 @@ RMBC club (since 2.0, straight into its club and competitions folders).
 A new installation, a data folder with no settings and no clubs yet, starts with a sample club
 (add_sample_club): LMBC, the LakeMark Model Boat Club, with six DF95 sailors (pirates and
 navigators from history), a DF95 competition of two race days, and LakeMark's icon as its logo.
-It lets someone try the program without entering anything, and holds no real sailors' names. An existing data folder never gets it.
+It lets someone try the program without entering anything, and holds no real sailors' names.
+An existing data folder never gets it.
 """
 
 from __future__ import annotations
@@ -30,6 +35,7 @@ from pathlib import Path
 
 from ..model.boat_class import DEFAULT_BOAT_CLASSES, BoatClassList
 from ..model.club import LOGO_TYPES, Club, abbreviation_problem
+from ..model.limits import MAX_PLACES, MAX_RACES
 from ..model.member_list import MemberList
 from .boat_class_store import save_boat_classes
 from .errors import StorageError
@@ -50,10 +56,19 @@ def load_club(folder) -> Club | None:
     if abbreviation_problem(folder.name) or not club.details_file.is_file():
         return None
     try:
-        club.title = (parse_xml(club.details_file).findtext("title") or "").strip() or club.abbreviation
+        root = parse_xml(club.details_file)
     except (OSError, ET.ParseError):
-        pass                             # an unreadable title: the abbreviation will do
+        return club                      # unreadable: the abbreviation will do as its title
+    club.title = (root.findtext("title") or "").strip() or club.abbreviation
+    club.races = _size(root.findtext("races"), MAX_RACES)
+    club.rows = _size(root.findtext("rows"), MAX_PLACES)
     return club
+
+
+def _size(text: str | None, maximum: int) -> int | None:
+    """A number from 1 to maximum; missing or anything else: None (the settings')."""
+    text = (text or "").strip()
+    return int(text) if text.isdigit() and 1 <= int(text) <= maximum else None
 
 
 def list_clubs(data_dir) -> list[Club]:
@@ -72,14 +87,19 @@ def find_club(data_dir, abbreviation: str) -> Club | None:
 
 
 def save_club(club: Club) -> None:
-    """Write the club's details (its title). Raises StorageError."""
+    """Write the club's details (its title, and its new race days' size). Raises StorageError."""
     root = ET.Element("club")
     ET.SubElement(root, "title").text = club.title
+    for tag, value in (("races", club.races), ("rows", club.rows)):
+        if value is not None:
+            ET.SubElement(root, tag).text = str(value)
     write_xml(root, club.details_file, make_folder=True)
 
 
-def create_club(data_dir, abbreviation: str, title: str = "") -> Club:
+def create_club(data_dir, abbreviation: str, title: str = "",
+                size: tuple[int | None, int | None] = (None, None)) -> Club:
     """Make a new club's folder, with its details, no sailors yet and the default boat classes.
+    size is the (races, rows) its competitions' new race days start with (the settings').
 
     Raises StorageError if the abbreviation is not allowed or the club is already there.
     """
@@ -90,7 +110,7 @@ def create_club(data_dir, abbreviation: str, title: str = "") -> Club:
     existing = find_club(data_dir, abbreviation)
     if existing is not None:
         raise StorageError(f"There is already a club {existing.abbreviation}.")
-    club = Club(abbreviation, Path(data_dir) / abbreviation, title)
+    club = Club(abbreviation, Path(data_dir) / abbreviation, title, *size)
     if club.folder.exists() and any(club.folder.iterdir()):
         raise StorageError(f"There is already a folder {club.folder} with other files in it.")
     save_club(club)

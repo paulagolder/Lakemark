@@ -64,8 +64,11 @@ Older versions cannot read the new layout, so update every copy (the computer, t
 Windows installs) together. Earlier still, the data folder was `~/.lakemark` (before 1.11) or
 `~/.pyraceresults` (before 1.04): it is moved too.
 
-- `properties.xml`: `default_club`, the club chosen last, which the program opens with; and the
-  default number of rows and columns for a new race day. (Before 2.0 it also had
+- `properties.xml`: `default_club`, the club chosen last, which the program opens with; and
+  `default_rows` and `default_columns`, the size of a new club's race days. A club keeps its own
+  (`races` and `rows` in `<club>Club.xml`, set in its details), which each new competition
+  starts with, and each competition its own (`races` and `rows` on `<competition>`), which its
+  new race days start with. A club or competition from before 2.1 goes by the one above it. (Before 2.0 it also had
   `output_folder`; each club now exports into its own `output` folder.)
 - `<club>Club.xml`: the club's title, shown at the top of the windows and on web pages. Change it,
   and the logo, with **Club > club details**.

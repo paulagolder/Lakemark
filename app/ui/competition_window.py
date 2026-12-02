@@ -26,7 +26,7 @@ from typing import Callable
 
 from ..model.club import Club
 from ..model.competition import safe_file_name
-from ..model.limits import MAX_RACE_DAYS
+from ..model.limits import MAX_RACE_DAYS, new_race_day_size
 from ..model.member_list import MemberList
 from ..model.race_day import RaceDay, default_races
 from ..model.report_definition import ReportDefinition
@@ -311,10 +311,10 @@ class CompetitionWindow(tk.Toplevel):
         if members is None:
             return
         today = datetime.date.today()
-        draft = RaceDay(competition.next_race_day_name(today),
-                        default_races(self.settings.default_columns), today)
+        races, rows = self._race_day_size()
+        draft = RaceDay(competition.next_race_day_name(today), default_races(races), today)
         day = RaceDayWindow(self, draft, title=f"{competition.title} - new race day",
-                            default_rows=self.settings.default_rows,
+                            default_rows=rows,
                             resolver=self.session.resolver(members)).show(check_date=True)
         if day is None:
             return
@@ -355,7 +355,7 @@ class CompetitionWindow(tk.Toplevel):
         day = RaceDayWindow(self, plan.race_day,
                             title=f"{session.competition.title} - imported race day, {action} "
                                   f"(from {source_text(file)})",
-                            default_rows=self.settings.default_rows,
+                            default_rows=self._race_day_size()[1],
                             resolver=self.session.resolver(members)).show()
         if day is None:
             return
@@ -378,7 +378,7 @@ class CompetitionWindow(tk.Toplevel):
                 return "break"
             day = session.competition.race_days[index]
             edited = RaceDayWindow(self, day, title=f"{session.competition.title} - {day.name}",
-                                   default_rows=self.settings.default_rows,
+                                   default_rows=self._race_day_size()[1],
                                    resolver=self.session.resolver(members)).show()
             if edited is not None:
                 try:
@@ -449,7 +449,9 @@ class CompetitionWindow(tk.Toplevel):
         title = "Competition details"
         session = self.session
         details = CompetitionDialog(self, title=title, competition=session.competition,
-                                    boat_classes=session.boat_classes, path=session.path).show()
+                                    boat_classes=session.boat_classes, path=session.path,
+                                    size=new_race_day_size(self.club.size,
+                                                           self.settings.size)).show()
         if details is None or details.same_details(session.competition):
             return
         old_path = session.path
@@ -590,6 +592,11 @@ class CompetitionWindow(tk.Toplevel):
     def _html_folder(self):
         """Where this competition's web pages and report go: in the club's output folder."""
         return self.club.output_folder / self.session.competition.directory
+
+    def _race_day_size(self) -> tuple[int, int]:
+        """The races and rows a new race day starts with: the competition's, or else its club's,
+        or else the settings'."""
+        return new_race_day_size(self.session.competition.size, self.club.size, self.settings.size)
 
     def _load_members(self) -> MemberList | None:
         """Read the club's sail numbers afresh, so changes to the file are picked up."""

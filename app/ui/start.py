@@ -88,5 +88,5 @@ def choose_club(root: tk.Misc, settings: Settings, wanted: str | None) -> Club |
                 DEFAULT_TITLE, f"There is no club {wanted} in {data_dir} (clubs: {names}).\n\n"
                 f"Set up {wanted} now?", parent=root):
             return None
-        return NewClubDialog(root, data_dir, wanted.strip()).show()
+        return NewClubDialog(root, data_dir, wanted.strip(), size=settings.size).show()
     return find_club(data_dir, settings.default_club) if settings.default_club else None

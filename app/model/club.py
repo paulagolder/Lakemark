@@ -5,7 +5,8 @@ abbreviation, and its files are named by the abbreviation too:
 
     RMBC/
         club/                   the club itself:
-            RMBCClub.xml        its title (shown at the top of windows and web pages)
+            RMBCClub.xml        its title (shown at the top of windows and web pages), and the
+                                size of a new competition's race days
             RMBCSail.xml        its sailors
             RMBCClasses.xml     its boat classes
             RMBCLogo.png        its logo (or .gif), if it has one
@@ -54,6 +55,12 @@ class Club:
     abbreviation: str
     folder: Path                # the club's folder: Documents/LakeMark/RMBC
     title: str = ""             # blank: the abbreviation
+    races: int | None = None    # a new competition's race days: races (None: the settings')
+    rows: int | None = None     # and rows
+
+    @property
+    def size(self) -> tuple[int | None, int | None]:
+        return self.races, self.rows
 
     def __post_init__(self):
         self.folder = Path(self.folder)
