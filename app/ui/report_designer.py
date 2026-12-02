@@ -1,7 +1,7 @@
 """report_designer.py - make, change and delete the club's report definitions (Report > Report
 designer... in a competition's window).
 
-    ReportDesigner(parent, club.reports_folder, on_make=make_report)
+    ReportDesigner(parent, club.reports_folder, on_make=make_report, race_days=...)
 
 The club's reports are listed on the left; the one picked is shown on the right: its name, the
 title printed on the page, its date, portrait or landscape, and its sections (tables) in order,
@@ -22,7 +22,7 @@ from ..model.report_definition import (BY_RANK, CURRENT, DATE_LATEST_RACE_DAY, D
                                        FINAL, FIXED, KIND_TITLES, KINDS, LEADERS, ORDER_TITLES,
                                        ORDERS, RANKING, RANKING_ORDERS, RACE_DAY, SUMMARY,
                                        ReportDefinition, Section)
-from ..model.race_day import format_date, parse_date
+from ..model.race_day import format_date
 from ..storage.errors import StorageError
 from ..storage.report_store import delete_report, list_reports, report_path, save_report
 
@@ -35,9 +35,10 @@ FIXED_DESCRIPTIONS = {
 
 class ReportDesigner(tk.Toplevel):
     def __init__(self, parent: tk.Misc, folder: Path,
-                 on_make: Callable[[ReportDefinition], None]):
+                 on_make: Callable[[ReportDefinition], None], race_days: list | None = None):
         super().__init__(parent)
         self.folder = folder
+        self.race_days = race_days or []            # the competition's, for the Ranking's choice
         self.on_make = on_make
         self.reports: list[tuple[Path | None, ReportDefinition]] = []   # None: not saved yet
         self.index: int | None = None               # the report shown
@@ -355,36 +356,40 @@ class ReportDesigner(tk.Toplevel):
         self.section_list.selection_set(at)
 
     def _ranking_until(self, at: int, section: Section) -> None:
-        """Every race day, or only those up to a date: to see the ranking as it stood then."""
-        some = tk.BooleanVar(value=section.until is not None)
-        date = tk.StringVar(value=format_date(section.until))
-        hint = tk.StringVar()
+        """The last race day the ranking includes, picked from this competition's (the most
+        recent first, and to begin with): the most recent means every race day, so the report
+        keeps up as race days are added; an earlier one, those up to its date."""
+        choices = self._until_choices(section.until)
+        labels = [label for label, _ in choices]
+        current = next((label for label, until in choices if until == section.until), labels[0])
+        picked = tk.StringVar(value=current)
 
         def changed(*_):
-            if not some.get():
-                hint.set("")
-                self._set(at, until=None)
-                return
-            try:
-                until = parse_date(date.get())
-            except ValueError:
-                until = None
-            if until is None:
-                hint.set("type a date: dd/mm/yyyy")     # leave the report as it was until then
-                return
-            hint.set("")
-            self._set(at, until=until)
+            self._set(at, until=dict(choices)[picked.get()])
 
         row = ttk.Frame(self.options)
         row.pack(anchor="w", pady=(4, 0))
-        ttk.Checkbutton(row, text="Only the race days up to", variable=some,
-                        command=changed).pack(side="left")
-        ttk.Entry(row, textvariable=date, width=11).pack(side="left", padx=4)
-        ttk.Label(row, text="(dd/mm/yyyy, that day included)", foreground="gray40").pack(
-            side="left")
-        ttk.Label(self.options, textvariable=hint, foreground="#9c0000").pack(anchor="w")
-        date.trace_add("write", changed)
-        self._keep(some, date, hint)
+        ttk.Label(row, text="Up to race day:").pack(side="left")
+        box = ttk.Combobox(row, textvariable=picked, values=labels, state="readonly",
+                           width=max(24, *(len(label) for label in labels)))
+        box.pack(side="left", padx=4)
+        box.bind("<<ComboboxSelected>>", changed)
+        self._keep(picked)
+
+    def _until_choices(self, until) -> list[tuple[str, object]]:
+        """(label, until) for the dropdown: the most recent race day (until None: every race
+        day), then each earlier date with race days, latest first (a date with more than one
+        session by its last). A date the report was saved with that this competition has no
+        race day on is offered too."""
+        days = [d for d in self.race_days if d.date]
+        dates = sorted({d.date for d in days}, reverse=True)
+        last_on = {d.date: d for d in days}                     # the last session of each date
+        choices: list[tuple[str, object]] = [
+            (f"{last_on[dates[0]].label} (the latest)" if dates else "Every race day", None)]
+        choices += [(last_on[date].label, date) for date in dates[1:]]
+        if until is not None and until not in dates[1:]:
+            choices.append((f"Race days up to {format_date(until)}", until))
+        return choices
 
     def _show_options(self) -> None:
         for child in self.options.winfo_children():
@@ -435,7 +440,8 @@ class ReportDesigner(tk.Toplevel):
 
         if section.kind == RANKING:
             ttk.Label(self.options, text="How many times each sailor finished 1st, 2nd, 3rd ...: "
-                      "a column for each place, without totals.").pack(anchor="w")
+                      "a column for each place, without totals.", wraplength=500,
+                      justify="left").pack(anchor="w")
         order = tk.StringVar(value=section.order)
         row = ttk.Frame(self.options)
         row.pack(anchor="w")

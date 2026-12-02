@@ -576,7 +576,8 @@ class CompetitionWindow(tk.Toplevel):
             self._designer.lift()
             self._designer.focus_set()
             return
-        self._designer = ReportDesigner(self, self.club.reports_folder, on_make=self.make_report)
+        self._designer = ReportDesigner(self, self.club.reports_folder, on_make=self.make_report,
+                                        race_days=self.session.competition.race_days)
 
     def make_report(self, definition: ReportDefinition) -> None:
         """Make the report for this competition as an A4 PDF, ask where to save it and offer
