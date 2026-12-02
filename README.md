@@ -225,7 +225,7 @@ saved. Making the PDF needs fpdf2 (`requirements.txt`).
 
 ## Web pages of the results
 
-In the race day window, **Export HTML** writes the table as a web page, with each sailor's name under
+In a competition's window, **Export HTML** under the selected race day writes its table as a web page, with each sailor's name under
 their sail number. It goes in the club's `output` folder, in the competition's HTML folder
 (`directory`), for example `~/Documents/LakeMark/RMBC/output/Victoria2026/Race_day_1.html`. Exporting
 the same race day again replaces its page.

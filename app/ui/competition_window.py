@@ -1,9 +1,10 @@
 """competition_window.py - the window for one open competition.
 
-    CompetitionWindow(parent, session, settings, club, on_close=...)
+    CompetitionWindow(parent, session, settings, club, on_close=..., on_moved=...)
 
 Pick a race day from the list, and enter or edit its results; clicking the selected race day
-again unselects it, leaving none selected. Every change is saved to the competition file as
+again unselects it, leaving none selected. Under the selected race day's table, Export CSV and
+Export HTML export it. Every change is saved to the competition file as
 soon as the race day window is saved. The Results button offers Average Points (every boat, by
 average points per race), Best of N Races (only boats that have sailed the competition's races
 counted, N, by their best N; needs races counted to be set), Best of N Races for another N
@@ -11,6 +12,8 @@ counted, N, by their best N; needs races counted to be set), Best of N Races for
 only, without the race days.
 Report gives a short text summary of the competition (simple text), or makes one of the club's
 saved reports for the notice board as an A4 PDF; Report designer... makes and changes them.
+Details... changes the competition's name, classes and so on, as Edit... does in the club's list,
+and comes back here; a new name renames the file, and on_moved(old path, new path) is called.
 """
 
 from __future__ import annotations
@@ -28,19 +31,21 @@ from ..model.member_list import MemberList
 from ..model.race_day import RaceDay, default_races
 from ..model.report_definition import ReportDefinition
 from ..model.results import AVERAGE_POINTS, best_of, summary
-from ..services.html_export import export_results_html
+from ..services.html_export import export_race_day_html, export_results_html
 from ..services.notice import build_notice
 from ..services.notice_pdf import notice_pdf, write_pdf
 from ..services.race_day_import import ImportRefused, plan_import, source_text
 from ..services.report import competition_summary, summary_text
 from ..services.scoring import competition_results, current_results, final_results
 from ..services.session import CompetitionSession
+from ..storage.competition_store import update_competition_details
 from ..storage.errors import StorageError
 from ..storage.member_store import load_members
-from ..storage.race_day_csv import read_race_day_csv
+from ..storage.race_day_csv import RaceDayFile, read_race_day_csv, write_race_day_csv
 from ..storage.report_store import list_reports
 from ..storage.settings_store import Settings, downloads_dir
 from .browser import open_in_browser
+from .competition_dialog import CompetitionDialog
 from .race_day_window import RaceDayWindow
 from .report_designer import ReportDesigner
 from .report_window import ReportWindow
@@ -50,16 +55,21 @@ from .results_window import ResultsWindow
 # The folder Import CSV last picked a file from, for every competition window until the program
 # closes; None: none yet, so it starts in Downloads.
 _import_folder: Path | None = None
+# The folder Export CSV last saved a file in, likewise; None: none yet, so it starts in the
+# club's output folder.
+_export_folder: Path | None = None
 
 
 class CompetitionWindow(tk.Toplevel):
     def __init__(self, parent: tk.Tk, session: CompetitionSession, settings: Settings, club: Club,
-                 on_close: Callable[[], None] | None = None):
+                 on_close: Callable[[], None] | None = None,
+                 on_moved: Callable[[Path, Path], None] | None = None):
         super().__init__(parent)
         self.session = session
         self.settings = settings
         self.club = club
         self._on_close = on_close
+        self._on_moved = on_moved
         self._designer: ReportDesigner | None = None
         self.title(f"{club.title} - {session.competition.title}")
         self.geometry("900x560")
@@ -102,20 +112,27 @@ class CompetitionWindow(tk.Toplevel):
                                    postcommand=self._fill_report_menu)
         report_button["menu"] = self.report_menu
         report_button.pack(side="right", padx=(4, 0))
+        ttk.Button(header, text="Details...", command=self.edit_details).pack(side="right",
+                                                                                padx=(4, 0))
         self.title_var = tk.StringVar()
-        self.path_var = tk.StringVar()
+        self.info_var = tk.StringVar()
         ttk.Label(header, textvariable=self.title_var, font=("TkDefaultFont", 16, "bold")).pack(anchor="w")
-        ttk.Label(header, textvariable=self.path_var, foreground="gray40").pack(anchor="w")
+        ttk.Label(header, textvariable=self.info_var, foreground="gray40").pack(anchor="w")
 
         self.status_var = tk.StringVar()
         ttk.Label(self, textvariable=self.status_var, relief="sunken", anchor="w",
                   padding=(8, 2)).pack(side="bottom", fill="x")
 
+        # A pale line under the competition's own line, then the race days' heading
+        tk.Frame(self, height=1, background="gray80").pack(fill="x", padx=12, pady=(6, 0))
+        ttk.Label(self, text="Race days", font=("TkDefaultFont", 13, "bold"),
+                  padding=(12, 8, 12, 0)).pack(anchor="w")
+
         body = ttk.Frame(self, padding=(12, 4, 12, 8))
         body.pack(fill="both", expand=True)
 
         # Left: the list of race days
-        self.days_frame = ttk.LabelFrame(body, text="Race days", padding=8)
+        self.days_frame = ttk.LabelFrame(body, text="List", padding=8)
         self.days_frame.pack(side="left", fill="y")
         self.listbox = tk.Listbox(self.days_frame, height=MAX_RACE_DAYS, width=32,
                                   exportselection=False, activestyle="none")
@@ -145,6 +162,12 @@ class CompetitionWindow(tk.Toplevel):
         # in place of the table while no race day is selected
         self.preview_hint = ttk.Label(self.preview_frame, anchor="center", justify="center",
                                       foreground="gray40", font=("TkDefaultFont", 11))
+        # under the table: the selected race day's exports, as in the race day window
+        self.export_bar = ttk.Frame(self.preview_frame)
+        ttk.Button(self.export_bar, text="Export CSV",
+                   command=self.export_race_day_csv).pack(side="left", padx=2)
+        ttk.Button(self.export_bar, text="Export HTML",
+                   command=self.export_race_day_html).pack(side="left", padx=2)
 
     # -- refreshing what is on screen -------------------------------------------------------
 
@@ -189,8 +212,8 @@ class CompetitionWindow(tk.Toplevel):
         self.title_var.set(competition.title)
         counted = (f"best {competition.race_count} races count" if competition.race_count
                    else "every race counts")
-        self.path_var.set(f"{', '.join(session.class_names)} · {counted}\n{session.path}")
-        self.days_frame.configure(text=f"Race days ({len(days)} of {MAX_RACE_DAYS})")
+        self.info_var.set(f"{', '.join(session.class_names)} · {counted}")
+        self.days_frame.configure(text=f"{len(days)} of {MAX_RACE_DAYS}")
         for day in days:
             self.listbox.insert(tk.END, day.label)
         if days and select is not None:
@@ -249,10 +272,12 @@ class CompetitionWindow(tk.Toplevel):
                 "No race days yet.\nClick New to create a new race day,\nor Import CSV to add one."))
             self.preview_scrollbar.pack_forget()
             tree.pack_forget()
+            self.export_bar.pack_forget()
             self.preview_hint.pack(fill="both", expand=True)
             return
         if not tree.winfo_manager():
             self.preview_hint.pack_forget()
+            self.export_bar.pack(side="bottom", pady=(8, 0))
             self.preview_scrollbar.pack(side="right", fill="y")
             tree.pack(side="left", fill="both", expand=True)
         day = self.session.competition.race_days[index]
@@ -290,8 +315,7 @@ class CompetitionWindow(tk.Toplevel):
                         default_races(self.settings.default_columns), today)
         day = RaceDayWindow(self, draft, title=f"{competition.title} - new race day",
                             default_rows=self.settings.default_rows,
-                            resolver=self.session.resolver(members),
-                            **self._race_day_options()).show(check_date=True)
+                            resolver=self.session.resolver(members)).show(check_date=True)
         if day is None:
             return
         try:
@@ -332,8 +356,7 @@ class CompetitionWindow(tk.Toplevel):
                             title=f"{session.competition.title} - imported race day, {action} "
                                   f"(from {source_text(file)})",
                             default_rows=self.settings.default_rows,
-                            resolver=self.session.resolver(members),
-                            **self._race_day_options()).show()
+                            resolver=self.session.resolver(members)).show()
         if day is None:
             return
         try:
@@ -356,8 +379,7 @@ class CompetitionWindow(tk.Toplevel):
             day = session.competition.race_days[index]
             edited = RaceDayWindow(self, day, title=f"{session.competition.title} - {day.name}",
                                    default_rows=self.settings.default_rows,
-                                   resolver=self.session.resolver(members),
-                                   **self._race_day_options()).show()
+                                   resolver=self.session.resolver(members)).show()
             if edited is not None:
                 try:
                     session.update_race_day(index, edited)
@@ -365,6 +387,83 @@ class CompetitionWindow(tk.Toplevel):
                     messagebox.showerror("Cannot save", str(exc), parent=self)
                 self._refresh(select=index)
         return "break"
+
+    def export_race_day_csv(self) -> None:
+        """Save the selected race day as a CSV file, headed with the club, competition, classes,
+        race day, date and version, for Import CSV in another copy of the competition (or a
+        spreadsheet). The dialog starts where the last one saved, or in the output folder."""
+        index = self._selected_index()
+        if index is None:
+            return
+        global _export_folder
+        day = self.session.competition.race_days[index]
+        folder = _export_folder if _export_folder is not None and _export_folder.is_dir() else None
+        if folder is None:
+            try:
+                self.club.output_folder.mkdir(parents=True, exist_ok=True)
+                folder = self.club.output_folder
+            except OSError:
+                pass                                     # the dialog starts where it likes
+        path = filedialog.asksaveasfilename(
+            parent=self, defaultextension=".csv", filetypes=[("CSV files", "*.csv")],
+            initialdir=str(folder) if folder is not None else None,
+            initialfile=f"{day.name}.csv")
+        if not path:
+            return
+        _export_folder = Path(path).parent
+        try:
+            write_race_day_csv(path, RaceDayFile(
+                day, club=self.club.abbreviation, club_title=self.club.title,
+                competition=self.session.competition.title, classes=self.session.class_names))
+        except StorageError as exc:
+            messagebox.showerror("Export CSV", str(exc), parent=self)
+            return
+        messagebox.showinfo("Export CSV", f"Saved to {path}", parent=self)
+
+    def export_race_day_html(self) -> None:
+        """Write the selected race day as a web page in the competition's output folder, and
+        offer to open it."""
+        index = self._selected_index()
+        members = self._load_members() if index is not None else None
+        if members is None:
+            return
+        day = self.session.competition.race_days[index]
+        resolver = self.session.resolver(members)
+        if resolver.check_races(day.races) and not messagebox.askyesno(
+                "Export HTML", "Some sail numbers are wrong. Export anyway?", parent=self):
+            return
+        try:
+            path = export_race_day_html(
+                self._html_folder(), day, club_title=self.club.title,
+                competition_title=self.session.competition.title, resolver=resolver,
+                logo=self.club.logo)
+        except StorageError as exc:
+            messagebox.showerror("Export HTML", str(exc), parent=self)
+            return
+        if messagebox.askyesno("Export HTML", f"Saved to\n{path}\n\nOpen it in your web browser?",
+                               parent=self):
+            open_in_browser(path)
+
+    def edit_details(self) -> None:
+        """Change the competition's details, as Edit... does in the club's list."""
+        title = "Competition details"
+        session = self.session
+        details = CompetitionDialog(self, title=title, competition=session.competition,
+                                    boat_classes=session.boat_classes, path=session.path).show()
+        if details is None or details.same_details(session.competition):
+            return
+        old_path = session.path
+        try:
+            new_path = update_competition_details(old_path, details)
+            self.session = CompetitionSession.open(new_path, session.boat_classes)
+        except StorageError as exc:
+            messagebox.showerror(title, str(exc), parent=self)
+            return
+        self.title(f"{self.club.title} - {self.session.competition.title}")
+        self._refresh(select=self._selected_index())
+        self.status_var.set(f"Saved {details.title} ({new_path.name}).")
+        if self._on_moved is not None:
+            self._on_moved(old_path, new_path)
 
     def show_results(self, final: bool) -> None:
         """Open a window with the current or the final results over all race days so far."""
@@ -491,13 +590,6 @@ class CompetitionWindow(tk.Toplevel):
     def _html_folder(self):
         """Where this competition's web pages and report go: in the club's output folder."""
         return self.club.output_folder / self.session.competition.directory
-
-    def _race_day_options(self) -> dict:
-        """Where the race day window's Export HTML writes, the titles and logo for its page, and
-        the club for Export CSV's heading and the folder it offers (the output folder)."""
-        return {"html_folder": self._html_folder(), "competition_title": self.session.competition.title,
-                "club_title": self.club.title, "logo": self.club.logo,
-                "club": self.club.abbreviation, "csv_folder": self.club.output_folder}
 
     def _load_members(self) -> MemberList | None:
         """Read the club's sail numbers afresh, so changes to the file are picked up."""

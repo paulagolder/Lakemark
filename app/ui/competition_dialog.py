@@ -2,7 +2,10 @@
 
     details = CompetitionDialog(parent).show()      # a Competition with no race days, or None
 
-Also used to change a competition's details: pass the competition and a window title.
+Also used to change a competition's details: pass the competition and a window title, and
+the path of its file to show it under the name. Its Save edits button is only available once
+something on the form has changed, and Close asks before leaving edits unsaved. A new
+competition has Create instead.
 Classes are typed as a list separated by commas. Each class may be typed by its key or full
 name in any case ("df65", "DF 65"); they must all be in the club's classes file, and are
 stored as class ids, without repeats, in that file's order. The name gives the file name; the
@@ -15,6 +18,7 @@ from __future__ import annotations
 
 import datetime
 import tkinter as tk
+from pathlib import Path
 from tkinter import messagebox, ttk
 
 from ..model.boat_class import DEFAULT_BOAT_CLASSES, BoatClassList
@@ -26,7 +30,8 @@ HINT = {"foreground": "gray40"}
 
 class CompetitionDialog(tk.Toplevel):
     def __init__(self, parent: tk.Tk | tk.Toplevel, title: str = "New competition",
-                 competition: Competition | None = None, boat_classes: BoatClassList | None = None):
+                 competition: Competition | None = None, boat_classes: BoatClassList | None = None,
+                 path: Path | None = None):
         super().__init__(parent)
         self.boat_classes = boat_classes or BoatClassList(DEFAULT_BOAT_CLASSES)
         names = self.boat_classes.names()
@@ -49,7 +54,8 @@ class CompetitionDialog(tk.Toplevel):
 
         self.name_entry = self._row(frame, 0, "Name:", ttk.Entry(frame, textvariable=self.name_var,
                                                                  width=34),
-                                    "gives the file name; blank: classes and year")
+                                    "gives the file name; blank: classes and year"
+                                    + (f"\nFile: {path}" if path is not None else ""))
         self._row(frame, 1, "Full name:", ttk.Entry(frame, textvariable=self.full_name_var,
                                                     width=34),
                   "free text, shown in windows and reports; blank: the name")
@@ -65,11 +71,36 @@ class CompetitionDialog(tk.Toplevel):
 
         buttons = ttk.Frame(frame)
         buttons.grid(row=12, column=0, columnspan=2, pady=(14, 0))
-        ttk.Button(buttons, text="OK", command=self._ok).pack(side="left", padx=4)
-        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="left", padx=4)
+        self.save_button = ttk.Button(buttons, text="Save edits" if comp else "Create",
+                                      command=self._ok)
+        self.save_button.pack(side="left", padx=4)
+        ttk.Button(buttons, text="Close", command=self._close).pack(side="left", padx=4)
+
+        # Changing a competition: Save edits only once something on the form has changed.
+        self._vars = (self.name_var, self.full_name_var, self.year_var, self.classes_var,
+                      self.count_var, self.directory_var)
+        self._start = [var.get() for var in self._vars] if comp else None
+        for var in self._vars:
+            var.trace_add("write", lambda *_: self._show_changed())
+        self._show_changed()
 
         self.bind("<Return>", lambda e: self._ok())
-        self.bind("<Escape>", lambda e: self.destroy())
+        self.bind("<Escape>", lambda e: self._close())
+        self.protocol("WM_DELETE_WINDOW", self._close)
+
+    def _changed(self) -> bool:
+        return self._start is None or [var.get() for var in self._vars] != self._start
+
+    def _show_changed(self) -> None:
+        self.save_button.state(["!disabled" if self._changed() else "disabled"])
+
+    def _close(self) -> None:
+        """Close without saving, asking first if there are edits."""
+        if (self._start is not None and self._changed()
+                and not messagebox.askyesno(self._title, "Close without saving your edits?",
+                                            parent=self)):
+            return
+        self.destroy()
 
     def _row(self, frame: ttk.Frame, n: int, label: str, widget: tk.Widget, hint: str = "") -> tk.Widget:
         ttk.Label(frame, text=label).grid(row=2 * n, column=0, sticky="w", pady=(4, 0))
@@ -79,6 +110,8 @@ class CompetitionDialog(tk.Toplevel):
         return widget
 
     def _ok(self) -> None:
+        if not self._changed():
+            return
         try:
             year = int(self.year_var.get().strip())
         except ValueError:

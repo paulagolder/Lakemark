@@ -17,17 +17,12 @@ from as the cursor leaves the cell, and is tagged to say which ("12/PAG", "12@")
 from __future__ import annotations
 
 import tkinter as tk
-from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import messagebox, ttk
 
 from ..model.limits import DEFAULT_ROWS, MAX_PLACES, MAX_RACES
 from ..model.race import Race, race_name
 from ..model.race_day import RaceDay, dated_name, format_date, is_dated_name, parse_date
 from ..model.sail_entry import Problem, SailResolver
-from ..services.html_export import export_race_day_html
-from ..storage.errors import StorageError
-from ..storage.race_day_csv import RaceDayFile, write_race_day_csv
-from .browser import open_in_browser
 from .grid_navigation import next_cell_position, previous_cell_position
 from .sail_chooser import SailChooser
 
@@ -42,33 +37,18 @@ def _without_trailing_blank_rows(rows: list[list[str]]) -> list[list[str]]:
     return rows
 
 
-# The folder Export CSV last saved a file in, for every race day window until the program closes;
-# None: none yet, so it starts in the output folder (csv_folder).
-_export_folder: Path | None = None
-
-
 class RaceDayWindow(tk.Toplevel):
     def __init__(self, parent: tk.Tk | tk.Toplevel, race_day: RaceDay, title: str = "Edit race day",
-                 default_rows: int = DEFAULT_ROWS, resolver: SailResolver | None = None,
-                 html_folder: Path | None = None, competition_title: str = "",
-                 club_title: str = "", logo: Path | None = None, club: str = "",
-                 csv_folder: Path | None = None):
+                 default_rows: int = DEFAULT_ROWS, resolver: SailResolver | None = None):
         super().__init__(parent)
         self._parent = parent
         self.title(title)
         self.resizable(False, False)
         self.transient(parent)
         self.result: RaceDay | None = None
-        self.race_day = race_day                    # as opened: what Export CSV writes
         self.resolver = resolver                    # None: sail numbers are not checked
         self.members = resolver.members if resolver is not None else None
         self.classes = resolver.class_names if resolver is not None else []
-        self.html_folder = html_folder              # Export HTML writes here (None: no button)
-        self.competition_title = competition_title
-        self.club_title = club_title
-        self.logo = logo                            # the club's logo, for Export HTML
-        self.club = club                            # its abbreviation, for Export CSV's heading
-        self.csv_folder = csv_folder                # where Export CSV first offers to save
         ttk.Style(self).configure(BAD_STYLE, fieldbackground="#f6c6c6", foreground="#9c0000")
 
         self.columns: list[str] = list(race_day.columns)    # race names
@@ -118,9 +98,6 @@ class RaceDayWindow(tk.Toplevel):
         self.add_column_button = ttk.Button(bar, text="Add column", command=self.add_column)
         self.add_column_button.pack(side="left", padx=4)
         ttk.Button(bar, text="Clear", command=self._clear).pack(side="left", padx=4)
-        ttk.Button(bar, text="Export CSV", command=self._export_csv).pack(side="left", padx=4)
-        if html_folder is not None:
-            ttk.Button(bar, text="Export HTML", command=self._export_html).pack(side="left", padx=4)
         self._update_buttons()
 
         # Keys
@@ -355,59 +332,6 @@ class RaceDayWindow(tk.Toplevel):
                 cell.delete(0, tk.END)
         self._focus_cell(0, 0)
 
-    def _export_csv(self) -> None:
-        """Save the race day as a CSV file, headed with the club, competition, classes, race day,
-        date and version, for Import CSV in another copy of the competition (or a spreadsheet).
-        It is the race day as saved, with its version: changes not yet saved must be saved first."""
-        day = self.race_day
-        if self._snapshot() != self._initial or not day.version:
-            messagebox.showinfo(
-                "Export CSV", "Save the race day first: Export CSV exports the race day as saved, "
-                "with its version number. Click Save, then open it again with Edit.", parent=self)
-            return
-        global _export_folder
-        folder = _export_folder if _export_folder is not None and _export_folder.is_dir() else None
-        if folder is None and self.csv_folder is not None:
-            try:
-                self.csv_folder.mkdir(parents=True, exist_ok=True)
-                folder = self.csv_folder
-            except OSError:
-                pass                                     # the dialog starts where it likes
-        path = filedialog.asksaveasfilename(
-            parent=self, defaultextension=".csv", filetypes=[("CSV files", "*.csv")],
-            initialdir=str(folder) if folder is not None else None,
-            initialfile=f"{day.name}.csv")
-        if not path:
-            return
-        _export_folder = Path(path).parent
-        try:
-            write_race_day_csv(path, RaceDayFile(
-                day, club=self.club, club_title=self.club_title,
-                competition=self.competition_title, classes=list(self.classes)))
-        except StorageError as exc:
-            messagebox.showerror("Export CSV", str(exc), parent=self)
-            return
-        messagebox.showinfo("Export CSV", f"Saved to {path}", parent=self)
-
-    def _export_html(self) -> None:
-        day = self._race_day("Export HTML")
-        if day is None:
-            return
-        if self._mark_problems() and not messagebox.askyesno(
-                "Export HTML", "Some sail numbers are marked as wrong. Export anyway?", parent=self):
-            return
-        try:
-            path = export_race_day_html(
-                self.html_folder, day, club_title=self.club_title,
-                competition_title=self.competition_title,
-                resolver=self.resolver, logo=self.logo)
-        except StorageError as exc:
-            messagebox.showerror("Export HTML", str(exc), parent=self)
-            return
-        if messagebox.askyesno("Export HTML", f"Saved to\n{path}\n\nOpen it in your web browser?",
-                               parent=self):
-            open_in_browser(path)
-
     # -- showing it -------------------------------------------------------------------------
 
     def show(self, check_date: bool = False) -> RaceDay | None:
@@ -422,3 +346,4 @@ class RaceDayWindow(tk.Toplevel):
             self._check_date()
         self.wait_window(self)
         return self.result
+

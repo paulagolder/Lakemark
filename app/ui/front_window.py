@@ -49,8 +49,8 @@ from .competition_dialog import CompetitionDialog
 from .info_windows import AboutWindow, HelpWindow
 from .sailors_window import SailorsWindow
 
-COLUMNS = [("competition", "Competition", 220), ("classes", "Boat classes", 130), ("year", "Year", 60),
-           ("days", "Race days", 80), ("file", "File", 200)]
+COLUMNS = [("competition", "Competition", 380), ("classes", "Boat classes", 150), ("year", "Year", 60),
+           ("days", "Race days", 80)]
 
 
 class FrontWindow(tk.Tk):
@@ -159,7 +159,7 @@ class FrontWindow(tk.Tk):
             subtitle = "Choose a club with File > Choose club, or make one with File > New club."
         else:
             title, logo = club.title, club.logo
-            subtitle = f"{club.abbreviation} competitions in {club.competitions_folder}"
+            subtitle = f"{club.abbreviation} competitions"
         self.title(title)
         self.title_label.configure(text=title)
         self.subtitle_label.configure(text=subtitle)
@@ -187,11 +187,11 @@ class FrontWindow(tk.Tk):
         boat_classes = self._boat_classes()
         for path, competition, error in list_competitions(self.club.competitions_folder):
             if competition is None:
-                values = ("(cannot be read)", "", "", "", path.name)
+                values = (f"{path.name} (cannot be read)", "", "", "")
             else:
                 classes = boat_classes.display_names(competition.classes)
                 values = (competition.title, ", ".join(classes), competition.year,
-                          len(competition.race_days), path.name)
+                          len(competition.race_days))
             item = self.tree.insert("", "end", values=values)
             self._paths.append(path)
             if select is not None and path.resolve() == select.resolve():
@@ -235,13 +235,23 @@ class FrontWindow(tk.Tk):
         except StorageError as exc:
             messagebox.showerror("Cannot open file", str(exc), parent=self)
             return
-        self._open[key] = CompetitionWindow(self, session, self.settings, self.club,
-                                            on_close=lambda: self._closed(key))
+        window = CompetitionWindow(self, session, self.settings, self.club,
+                                   on_close=lambda: self._closed(window),
+                                   on_moved=self._moved)
+        self._open[key] = window
 
-    def _closed(self, key: Path) -> None:
-        self._open.pop(key, None)
+    def _closed(self, window: CompetitionWindow) -> None:
+        for key in [k for k, w in self._open.items() if w is window]:
+            del self._open[key]
         if self.winfo_exists():
             self.refresh()                # race day counts may have changed
+
+    def _moved(self, old: Path, new: Path) -> None:
+        """A competition window changed its details: the file may have a new name."""
+        window = self._open.pop(old.resolve(), None)
+        if window is not None:
+            self._open[new.resolve()] = window
+        self.refresh(select=new)
 
     def new_competition(self) -> None:
         if self.club is None:
@@ -289,7 +299,7 @@ class FrontWindow(tk.Tk):
             messagebox.showerror(title, str(exc), parent=self)
             return
         details = CompetitionDialog(self, title=title, competition=competition,
-                                    boat_classes=self._boat_classes()).show()
+                                    boat_classes=self._boat_classes(), path=path).show()
         if details is None or details.same_details(competition):
             return
         try:
