@@ -34,9 +34,9 @@ jobs:
             name: windows
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -60,7 +60,7 @@ jobs:
           set VERSION=%GITHUB_REF_NAME:v=%
           move dist\lakemark.exe "dist\lakemark-%VERSION%-windows.exe"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           retention-days: 2   # passed to the release job, or a trial build to download; not kept for months
           name: lakemark-${{ matrix.name }}
@@ -72,9 +72,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: files
           merge-multiple: true
@@ -84,7 +84,7 @@ jobs:
           version="$(ls files/lakemark-*-linux | sed 's|.*/lakemark-\(.*\)-linux|\1|')"
           ./make_stick_zip.sh files "$version"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           retention-days: 2
           name: lakemark-stick
@@ -99,7 +99,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: files
           merge-multiple: true
