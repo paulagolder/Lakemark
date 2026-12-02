@@ -54,6 +54,8 @@ from .tooltip import Tooltip
 
 
 LIST_HEIGHT = 15                # race days the list shows; more scroll
+SHADED = "#dce4ee"              # the preview's every other row: pale, to read across a line
+COLUMN_WIDTH = 70               # the preview's race columns: room for a tagged sail number
 
 # The folder Import CSV last picked a file from, for every competition window until the program
 # closes; None: none yet, so it starts in Downloads.
@@ -75,7 +77,7 @@ class CompetitionWindow(tk.Toplevel):
         self._on_moved = on_moved
         self._designer: ReportDesigner | None = None
         self.title(f"{club.title} - {session.competition.title}")
-        self.geometry("900x560")
+        self.geometry("980x560")
         self.minsize(720, 440)
 
         self._build_widgets()
@@ -172,6 +174,7 @@ class CompetitionWindow(tk.Toplevel):
         self.preview_frame = ttk.LabelFrame(body, text="Selected race day", padding=8)
         self.preview_frame.pack(side="left", fill="both", expand=True, padx=(12, 0))
         self.preview = ttk.Treeview(self.preview_frame, show="headings", selectmode="none")
+        self.preview.tag_configure("shaded", background=SHADED)   # every other row, to read across
         self.preview_scrollbar = ttk.Scrollbar(self.preview_frame, orient="vertical",
                                                command=self.preview.yview)
         self.preview.configure(yscrollcommand=self.preview_scrollbar.set)
@@ -309,9 +312,10 @@ class CompetitionWindow(tk.Toplevel):
         tree.column("row", width=50, anchor="center", stretch=False)
         for column_id, name in zip(ids[1:], day.columns):
             tree.heading(column_id, text=name)
-            tree.column(column_id, width=110, anchor="w")
+            tree.column(column_id, width=COLUMN_WIDTH, anchor="w", stretch=False)
         for number, row in enumerate(day.rows, start=1):
-            tree.insert("", "end", values=[number, *row])
+            tree.insert("", "end", values=[number, *row],
+                        tags=("shaded",) if number % 2 == 0 else ())
         self.preview_frame.configure(text=f"{day.label} · {', '.join(self.session.class_names)}")
 
     # -- race days --------------------------------------------------------------------------

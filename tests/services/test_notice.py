@@ -82,7 +82,6 @@ class BuildNoticeTests(unittest.TestCase):
                                               ["99", "", "", "1"]])              # none: blank
         by_places = notice(Section(RANKING, order=BY_PLACES)).sections[0]   # most 1sts, then 2nds
         self.assertEqual([row[0] for row in by_places.cells.rows], ["12", "07", "99"])
-        self.assertIn("The most 1sts first", by_places.note)
         with self.assertRaises(ValueError):
             Section(CURRENT, order=BY_PLACES)                       # the Ranking's own
         by_name = notice(Section(RANKING, order=BY_NAME)).sections[0]
@@ -91,7 +90,8 @@ class BuildNoticeTests(unittest.TestCase):
         first = notice(Section(RANKING, until=datetime.date(2026, 11, 14))).sections[0]
         self.assertEqual(first.cells.rows, [["07", "Bob Jones", "1", "1"],       # equal: by sail
                                             ["12", "Ann Smith", "1", "1"]])
-        self.assertIn("Race days up to 14 November 2026.", first.note)
+        self.assertEqual(first.note, "Up to and including 14 November 2026.")
+        self.assertEqual(section.note, "Up to and including 21 November 2026.")   # the latest
         empty = notice(Section(RANKING), comp=Competition("X", 2026, ["df65"])).sections[0]
         self.assertEqual((empty.cells.rows, empty.empty), ([], "No results yet."))
 

@@ -99,8 +99,8 @@ def build_notice(definition: ReportDefinition, competition: Competition,
         elif section.kind == RANKING:
             ranked = results(None) if section.until is None else competition_results(
                 competition.up_to(section.until), resolver)
-            sections.append(ranking_section(current_results(ranked), section.order,
-                                            section.until))
+            last = section.until or (latest.date if latest else None)
+            sections.append(ranking_section(current_results(ranked), section.order, last))
         else:
             races = section.races if section.kind == FINAL else None
             sections.append(results_section(results(races), section))
@@ -178,7 +178,7 @@ def ranking_section(current: Results, order: str = BY_RANK,
     last place anyone finished in (a blank for none), with no totals. The rows are in place
     order on Average Points, or by sail number or name, or by the places themselves (BY_PLACES:
     the most 1sts first, then of those the most 2nds, and so on; then by sail number). until:
-    the race days were those up to this date (said in the note)."""
+    the date of the last race day included (the note says so: the table explains itself)."""
     last = max((p for r in current.competitors for p in r.race_points), default=0)
 
     def counts(r) -> list[int]:
@@ -194,12 +194,7 @@ def ranking_section(current: Results, order: str = BY_RANK,
         ranked = _ordered(ranked, order)
     rows = [[r.sail_numbers, r.name] + [str(n) if n else "" for n in counts(r)]
             for _, r in ranked]
-    note = "How many times each sailor finished in each place."
-    if until is not None:
-        note += f" Race days up to {until.day} {until:%B %Y}."
-    note += {BY_RANK: f" In {AVERAGE_POINTS} order.",
-             BY_PLACES: " The most 1sts first, then of those the most 2nds, and so on."}.get(
-        order, f" In {ORDER_TITLES[order]} order.")
+    note = f"Up to and including {until.day} {until:%B %Y}." if until else ""
     return NoticeSection(KIND_TITLES[RANKING], note, empty="No results yet.", cells=TableCells(
         ["", ""] + ["Finishing place"] * last,
         ["Sail numbers", "Name"] + [str(place) for place in range(1, last + 1)],

@@ -22,7 +22,7 @@ from ..model.report_definition import (BY_RANK, CURRENT, DATE_LATEST_RACE_DAY, D
                                        FINAL, FIXED, KIND_TITLES, KINDS, LEADERS, ORDER_TITLES,
                                        ORDERS, RANKING, RANKING_ORDERS, RACE_DAY, SUMMARY,
                                        ReportDefinition, Section)
-from ..model.race_day import format_date
+from ..model.race_day import dated_name, format_date
 from ..storage.errors import StorageError
 from ..storage.report_store import delete_report, list_reports, report_path, save_report
 
@@ -356,9 +356,9 @@ class ReportDesigner(tk.Toplevel):
         self.section_list.selection_set(at)
 
     def _ranking_until(self, at: int, section: Section) -> None:
-        """The last race day the ranking includes, picked from this competition's (the most
-        recent first, and to begin with): the most recent means every race day, so the report
-        keeps up as race days are added; an earlier one, those up to its date."""
+        """The last race day the ranking includes, picked by its date from this competition's
+        (the most recent first, and to begin with), with all that day's sessions: the most recent
+        means every race day, so the report keeps up as race days are added."""
         choices = self._until_choices(section.until)
         labels = [label for label, _ in choices]
         current = next((label for label, until in choices if until == section.until), labels[0])
@@ -377,16 +377,14 @@ class ReportDesigner(tk.Toplevel):
         self._keep(picked)
 
     def _until_choices(self, until) -> list[tuple[str, object]]:
-        """(label, until) for the dropdown: the most recent race day (until None: every race
-        day), then each earlier date with race days, latest first (a date with more than one
-        session by its last). A date the report was saved with that this competition has no
-        race day on is offered too."""
-        days = [d for d in self.race_days if d.date]
-        dates = sorted({d.date for d in days}, reverse=True)
-        last_on = {d.date: d for d in days}                     # the last session of each date
+        """(label, until) for the dropdown: the most recent race day's date (until None: every
+        race day), then each earlier date with race days, latest first. A date includes all its
+        sessions. A date the report was saved with that this competition has no race day on is
+        offered too."""
+        dates = sorted({d.date for d in self.race_days if d.date}, reverse=True)
         choices: list[tuple[str, object]] = [
-            (f"{last_on[dates[0]].label} (the latest)" if dates else "Every race day", None)]
-        choices += [(last_on[date].label, date) for date in dates[1:]]
+            (f"{dated_name(dates[0])} (the latest)" if dates else "Every race day", None)]
+        choices += [(dated_name(date), date) for date in dates[1:]]
         if until is not None and until not in dates[1:]:
             choices.append((f"Race days up to {format_date(until)}", until))
         return choices
