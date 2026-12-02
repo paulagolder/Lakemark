@@ -1,10 +1,12 @@
 """report.py - a text summary of a competition so far.
 
-    text = summary_text(competition_summary(competition, results, class_names))
+    text = summary_text(competition_summary(competition, results, class_names), cyphers=...)
 
 The summary gives the number of race days, races and finishes, how many different sailors have
 taken part (in each class), each race day's figures, how many boats have sailed enough races
-for Best of N Races, and the leading boats on Average Points.
+for Best of N Races, and the leading boats on Average Points. The leaders' classes are shown by
+their cyphers (cyphers: full name -> cypher, from the club's classes file), "(65 / Va)" for
+"(DF65 / Victoria)"; a class without one keeps its full name.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ import datetime
 from ..model.competition import Competition
 from ..model.results import AVERAGE_POINTS, Results, best_of
 from ..model.summary import CompetitionSummary, DaySummary, Leader
-from .scoring import current_results, final_results
+from .scoring import CLASS_SEPARATOR, current_results, final_results
 
 LEADERS = 3                 # how many of the leading places the report lists
 NOT_A_CLUB_SAILOR = "not a club sailor"
@@ -44,7 +46,8 @@ def competition_summary(competition: Competition, results: Results,
     return summary
 
 
-def summary_text(summary: CompetitionSummary, generated: datetime.datetime | None = None) -> str:
+def summary_text(summary: CompetitionSummary, generated: datetime.datetime | None = None,
+                 cyphers: dict[str, str] | None = None) -> str:
     generated = generated or datetime.datetime.now()
     counted = (f"best {summary.race_count} races count" if summary.race_count
                else "every race counts")
@@ -72,9 +75,17 @@ def summary_text(summary: CompetitionSummary, generated: datetime.datetime | Non
 
     if summary.leaders:
         lines += ["", f"Leading on {AVERAGE_POINTS} (average points per race):"]
+        rows = []
         for leader in summary.leaders:
-            who = " ".join(p for p in (leader.sail_number, f"({leader.boat_class})"
-                                       if leader.boat_class else "", leader.name) if p)
-            lines.append(f"  {leader.place}. {who}: {leader.average:.2f} over {leader.races} "
-                         f"race{'s' if leader.races != 1 else ''}")
+            classes = CLASS_SEPARATOR.join((cyphers or {}).get(c, c)
+                                           for c in leader.boat_class.split(CLASS_SEPARATOR))
+            rows.append((f"{leader.place}.", leader.sail_number,
+                         f"({classes})" if leader.boat_class else "", leader.name,
+                         f"{leader.average:.2f}", f"over {leader.races} "
+                         f"race{'s' if leader.races != 1 else ''}"))
+        # in columns, so the scores line up
+        widths = [max(len(row[i]) for row in rows) for i in range(5)]
+        for row in rows:
+            lines.append(f"  {row[0]:>{widths[0]}} {row[1]:<{widths[1]}}  {row[2]:<{widths[2]}}  "
+                         f"{row[3]:<{widths[3]}}  {row[4]:>{widths[4]}} {row[5]}".rstrip())
     return "\n".join(lines) + "\n"

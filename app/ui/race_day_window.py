@@ -152,7 +152,8 @@ class RaceDayWindow(tk.Toplevel):
                 f"This race day already has {len(self.columns)} races, as many as a session "
                 "usually holds: a longer table is hard to print.\n\n"
                 "To carry on in a new session, click No, Save this race day, then click New "
-                "for another race day on the same date. The scoring is the same either way.\n\n"
+                "session under the race days for another race day on the same date. The scoring "
+                "is the same either way.\n\n"
                 "Add another race here anyway?", parent=self):
             return
         name = race_name(len(self.columns) + 1)

@@ -50,6 +50,7 @@ from .race_day_window import RaceDayWindow
 from .report_designer import ReportDesigner
 from .report_window import ReportWindow
 from .results_window import ResultsWindow
+from .tooltip import Tooltip
 
 
 LIST_HEIGHT = 15                # race days the list shows; more scroll
@@ -158,6 +159,14 @@ class CompetitionWindow(tk.Toplevel):
         self.import_button = ttk.Button(buttons, text="Import CSV", command=self.import_race_day)
         for button in (self.new_button, self.edit_button, self.delete_button):
             button.pack(side="left", padx=2)
+        # under them, for a selected race day with a full session's races (session_races)
+        self.session_button = ttk.Button(self.days_frame, text="New session",
+                                         command=self.new_session)
+        Tooltip(self.session_button,
+                "This race day has as many races as a session usually holds. New session "
+                "starts another race day on the same date, named \"... session 2\", to carry "
+                "on the racing there: it keeps each race day small enough to print, and the "
+                "scoring is the same, as every race counts alike whichever race day it is in.")
 
         # Right: a preview of the selected race day's table
         self.preview_frame = ttk.LabelFrame(body, text="Selected race day", padding=8)
@@ -254,7 +263,8 @@ class CompetitionWindow(tk.Toplevel):
             self.status_var.set("Click Edit (or double-click) to enter or change the results.")
 
     def _show_day_buttons(self, selected: bool) -> None:
-        """Edit and Delete for the selected race day; Import CSV, in their place, with none."""
+        """Edit and Delete for the selected race day; Import CSV, in their place, with none.
+        New session too, for a selected race day with a full session's races."""
         shown, hidden = (([self.edit_button, self.delete_button], [self.import_button]) if selected
                          else ([self.import_button], [self.edit_button, self.delete_button]))
         for button in hidden:
@@ -262,6 +272,13 @@ class CompetitionWindow(tk.Toplevel):
         for button in shown:
             if not button.winfo_manager():
                 button.pack(side="left", padx=2)
+        index = self._selected_index()
+        full = (index is not None and len(self.session.competition.race_days[index].races)
+                >= self.settings.session_races)
+        if full and not self.session_button.winfo_manager():
+            self.session_button.pack(pady=(6, 0))
+        elif not full:
+            self.session_button.pack_forget()
 
     def _show_preview(self) -> None:
         tree = self.preview
@@ -325,6 +342,30 @@ class CompetitionWindow(tk.Toplevel):
             messagebox.showerror("Cannot save", str(exc), parent=self)
             return
         self._refresh(select=index)
+
+    def new_session(self) -> None:
+        """Another race day on the same date as the selected one, to carry on its racing: a new
+        session ("Race Day 01-06-2026 session 2")."""
+        index = self._selected_index()
+        members = self._load_members() if index is not None else None
+        if members is None:
+            return
+        session = self.session
+        competition = session.competition
+        date = competition.race_days[index].date
+        races, rows = self._race_day_size()
+        draft = RaceDay(competition.next_race_day_name(date), default_races(races), date)
+        day = RaceDayWindow(self, draft, title=f"{competition.title} - new session",
+                            default_rows=rows, session_races=self.settings.session_races,
+                            resolver=session.resolver(members)).show()
+        if day is None:
+            return
+        try:
+            new_index = session.add_race_day(day)
+        except (ValueError, StorageError) as exc:
+            messagebox.showerror("Cannot save", str(exc), parent=self)
+            return
+        self._refresh(select=new_index)
 
     def import_race_day(self) -> None:
         """Add a race day from a CSV file made by a race day window's Export CSV, or replace one
@@ -510,7 +551,8 @@ class CompetitionWindow(tk.Toplevel):
         """Open a window with a text summary: race days, races, competitors and the leaders."""
         competition = self.session.competition
         summary = competition_summary(competition, self._results(), self.session.class_names)
-        ReportWindow(self, summary_text(summary), competition.title,
+        cyphers = {c.fullname: c.cypher for c in self.session.boat_classes.classes if c.cypher}
+        ReportWindow(self, summary_text(summary, cyphers=cyphers), competition.title,
                      folder=self._html_folder())
 
     def _fill_report_menu(self) -> None:

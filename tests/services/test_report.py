@@ -65,9 +65,13 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("Competitors:  4 different sailors", text)
         self.assertIn("    not a club sailor: 1", text)
         self.assertIn("Day 1         2        3         5", text)
-        self.assertIn("  1. 12 (DF65) Ann Smith: 1.33 over 3 races", text)
-        self.assertIn("  3. 99: 2.00 over 1 race", text)
+        self.assertIn("  1. 12  (DF65)  Ann Smith  1.33 over 3 races", text)
+        self.assertIn("  3. 99                     2.00 over 1 race", text)   # scores line up
         self.assertNotIn("Qualified", text)
+        # with the club's cyphers, the leaders' classes are shown by them
+        coded = summary_text(summary(), cyphers={"DF65": "65", "Victoria": "Va"})
+        self.assertIn("  1. 12  (65)  Ann Smith  1.33 over 3 races", coded)
+        self.assertIn("    DF65: ", coded)                              # the counts: full names
 
     def test_empty_competition(self):
         comp = Competition("New", 2026, ["df65"])
