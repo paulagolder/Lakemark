@@ -95,9 +95,13 @@ class Competition:
         return f"Race day {n}"
 
     def add_race_day(self, day: RaceDay) -> int:
-        """Add a race day at the end and return its index."""
-        self.race_days.append(day)
-        return len(self.race_days) - 1
+        """Add a race day in date order and return its index: before the first race day dated
+        after it, so a later session of a day goes after that day's others. An undated race
+        day, or one dated after all the others, goes at the end."""
+        index = next((i for i, other in enumerate(self.race_days)
+                      if day.date and other.date and other.date > day.date), len(self.race_days))
+        self.race_days.insert(index, day)
+        return index
 
     def replace_race_day(self, index: int, day: RaceDay) -> None:
         self.race_days[index] = day

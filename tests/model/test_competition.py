@@ -79,6 +79,16 @@ class CompetitionTests(unittest.TestCase):
         self.assertEqual(c.add_race_day(day("a")), 0)
         self.assertEqual(c.add_race_day(day("b")), 1)
 
+    def test_added_in_date_order(self):
+        c = comp()
+        june, july = datetime.date(2026, 6, 1), datetime.date(2026, 7, 1)
+        c.add_race_day(RaceDay("June", date=june))
+        c.add_race_day(RaceDay("July", date=july))
+        self.assertEqual(c.add_race_day(RaceDay("June session 2", date=june)), 1)
+        self.assertEqual(c.add_race_day(RaceDay("Undated")), 3)            # at the end
+        self.assertEqual([d.name for d in c.race_days],
+                         ["June", "June session 2", "July", "Undated"])
+
     def test_default_names_are_unique_after_deleting(self):
         c = comp()
         add_days(c, 3)

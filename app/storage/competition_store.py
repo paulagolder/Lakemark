@@ -112,7 +112,7 @@ def competition_from_xml(root: ET.Element) -> Competition:
                 day = _race_day_from_xml(name, day_el, index)
             day.date = _date(day_el.get("date"))
             day.version, day.saved = _version(day_el.get("version")), _saved(day_el.get("saved"))
-            comp.add_race_day(day)
+            comp.race_days.append(day)                      # in the file's order
         except ValueError as exc:
             raise StorageError(f"Race day {index}: {exc}") from exc
     return comp
