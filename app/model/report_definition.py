@@ -15,6 +15,10 @@ tables) and its sections, printed in order. Each section is one table, with its 
     SUMMARY     the Competition Summary: race days, races, finishes, competitors, qualified
     DAYS        the Race Day Summary: each race day's races, sailors and finishes
     LEADERS     the Leading Sailors: the top few on Average Points (3, or as many as wanted)
+    RANKING     Ranking: for each sailor, how many times they finished 1st, 2nd, 3rd ... (a
+                column per place, up to the last place anyone finished in); in place, sail
+                number or name order, or by finishing places (the most 1sts first, then of
+                those the most 2nds, and so on); every race day, or those up to a date (until)
 
 The last three are the parts of the text report (Report (simple text)); only the Leading
 Sailors has an option, how many.
@@ -25,22 +29,25 @@ competitions. The club keeps them in its reports folder (storage/report_store.py
 
 from __future__ import annotations
 
+import datetime
 from dataclasses import dataclass, field
 
 from .results import AVERAGE_POINTS, best_of, summary
 
 RACE_DAY, CURRENT, FINAL = "raceday", "current", "final"
-SUMMARY, DAYS, LEADERS = "summary", "racedays", "leaders"
-KINDS = (RACE_DAY, CURRENT, FINAL, SUMMARY, DAYS, LEADERS)
+SUMMARY, DAYS, LEADERS, RANKING = "summary", "racedays", "leaders", "ranking"
+KINDS = (RACE_DAY, CURRENT, FINAL, SUMMARY, DAYS, LEADERS, RANKING)
 KIND_TITLES = {RACE_DAY: "Race day results", CURRENT: AVERAGE_POINTS, FINAL: "Best of N Races",
                SUMMARY: "Competition Summary", DAYS: "Race Day Summary",
-               LEADERS: "Leading Sailors"}
+               LEADERS: "Leading Sailors", RANKING: "Ranking"}
 FIXED = (SUMMARY, DAYS)                     # the kinds with no options
 TOP = 3                                     # LEADERS: how many, to begin with
 
-BY_RANK, BY_SAIL, BY_NAME = "rank", "sail", "name"
+BY_RANK, BY_SAIL, BY_NAME, BY_PLACES = "rank", "sail", "name", "places"
 ORDERS = (BY_RANK, BY_SAIL, BY_NAME)
-ORDER_TITLES = {BY_RANK: "place", BY_SAIL: "sail number", BY_NAME: "name"}
+RANKING_ORDERS = (BY_PLACES, *ORDERS)       # the Ranking can also be in finishing places order
+ORDER_TITLES = {BY_RANK: "place", BY_SAIL: "sail number", BY_NAME: "name",
+                BY_PLACES: "most 1sts, then 2nds ..."}
 
 DATE_TODAY, DATE_LATEST_RACE_DAY = "today", "latestraceday"
 DATES = (DATE_TODAY, DATE_LATEST_RACE_DAY)
@@ -52,17 +59,19 @@ LATEST = "latest"               # the race day a RACE_DAY section shows (the onl
 class Section:
     kind: str
     names: bool = True          # RACE_DAY: show each sail number's sailor's tag
-    order: str = BY_RANK        # CURRENT, FINAL: the order of the rows
+    order: str = BY_RANK        # CURRENT, FINAL, RANKING: the order of the rows
     totals_only: bool = True    # CURRENT, FINAL: leave out the race days
     races: int | None = None    # FINAL: races counted, in place of the competition's
     day: str = LATEST           # RACE_DAY: which race day
     top: int = TOP              # LEADERS: the top this many places
+    until: datetime.date | None = None  # RANKING: the race days up to this date (None: all)
 
     def __post_init__(self):
         if self.kind not in KINDS:
             raise ValueError(f"Unknown kind of table '{self.kind}'.")
-        if self.order not in ORDERS:
-            raise ValueError(f"Unknown order '{self.order}': it should be rank, sail or name.")
+        if self.order not in (RANKING_ORDERS if self.kind == RANKING else ORDERS):
+            raise ValueError(f"Unknown order '{self.order}': it should be rank, sail or name"
+                             + (", or places." if self.kind == RANKING else "."))
         if self.races is not None and (isinstance(self.races, bool)
                                        or not isinstance(self.races, int) or self.races < 1):
             raise ValueError("The races counted must be a whole number, 1 or more.")
@@ -75,11 +84,15 @@ class Section:
     def label(self) -> str:
         """What the section is, in a list: 'Average Points (Summary), by name'."""
         if self.kind == RACE_DAY:
-            return f"{KIND_TITLES[RACE_DAY]} (latest{', with names' if self.names else ''})"
+            return f"{KIND_TITLES[RACE_DAY]} (latest{', with tags' if self.names else ''})"
         if self.kind in FIXED:
             return KIND_TITLES[self.kind]
         if self.kind == LEADERS:
             return f"{KIND_TITLES[LEADERS]} (top {self.top})"
+        if self.kind == RANKING:
+            return (KIND_TITLES[RANKING]
+                    + (f" (to {self.until:%d/%m/%Y})" if self.until else "")
+                    + ("" if self.order == BY_RANK else f", by {ORDER_TITLES[self.order]}"))
         title = best_of(self.races) if self.kind == FINAL and self.races else KIND_TITLES[self.kind]
         if self.totals_only:
             title = summary(title)

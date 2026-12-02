@@ -94,6 +94,13 @@ class Competition:
             n += 1
         return f"Race day {n}"
 
+    def up_to(self, date: datetime.date) -> Competition:
+        """A copy with only the race days up to and including this date (undated ones too,
+        as their date is not known), for results as they stood then."""
+        copy = self.with_details(self)
+        copy.race_days = [d for d in self.race_days if d.date is None or d.date <= date]
+        return copy
+
     def add_race_day(self, day: RaceDay) -> int:
         """Add a race day in date order and return its index: before the first race day dated
         after it, so a later session of a day goes after that day's others. An undated race

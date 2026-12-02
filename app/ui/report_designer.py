@@ -20,7 +20,9 @@ from typing import Callable
 
 from ..model.report_definition import (BY_RANK, CURRENT, DATE_LATEST_RACE_DAY, DATE_TODAY, DAYS,
                                        FINAL, FIXED, KIND_TITLES, KINDS, LEADERS, ORDER_TITLES,
-                                       ORDERS, RACE_DAY, SUMMARY, ReportDefinition, Section)
+                                       ORDERS, RANKING, RANKING_ORDERS, RACE_DAY, SUMMARY,
+                                       ReportDefinition, Section)
+from ..model.race_day import format_date, parse_date
 from ..storage.errors import StorageError
 from ..storage.report_store import delete_report, list_reports, report_path, save_report
 
@@ -352,6 +354,38 @@ class ReportDesigner(tk.Toplevel):
         self.section_list.insert(at, f"{at + 1}. {self.sections[at].label}")
         self.section_list.selection_set(at)
 
+    def _ranking_until(self, at: int, section: Section) -> None:
+        """Every race day, or only those up to a date: to see the ranking as it stood then."""
+        some = tk.BooleanVar(value=section.until is not None)
+        date = tk.StringVar(value=format_date(section.until))
+        hint = tk.StringVar()
+
+        def changed(*_):
+            if not some.get():
+                hint.set("")
+                self._set(at, until=None)
+                return
+            try:
+                until = parse_date(date.get())
+            except ValueError:
+                until = None
+            if until is None:
+                hint.set("type a date: dd/mm/yyyy")     # leave the report as it was until then
+                return
+            hint.set("")
+            self._set(at, until=until)
+
+        row = ttk.Frame(self.options)
+        row.pack(anchor="w", pady=(4, 0))
+        ttk.Checkbutton(row, text="Only the race days up to", variable=some,
+                        command=changed).pack(side="left")
+        ttk.Entry(row, textvariable=date, width=11).pack(side="left", padx=4)
+        ttk.Label(row, text="(dd/mm/yyyy, that day included)", foreground="gray40").pack(
+            side="left")
+        ttk.Label(self.options, textvariable=hint, foreground="#9c0000").pack(anchor="w")
+        date.trace_add("write", changed)
+        self._keep(some, date, hint)
+
     def _show_options(self) -> None:
         for child in self.options.winfo_children():
             child.destroy()
@@ -399,15 +433,22 @@ class ReportDesigner(tk.Toplevel):
             self._keep(top)
             return
 
+        if section.kind == RANKING:
+            ttk.Label(self.options, text="How many times each sailor finished 1st, 2nd, 3rd ...: "
+                      "a column for each place, without totals.").pack(anchor="w")
         order = tk.StringVar(value=section.order)
         row = ttk.Frame(self.options)
         row.pack(anchor="w")
         ttk.Label(row, text="Order:").pack(side="left")
-        for value in ORDERS:
+        for value in (RANKING_ORDERS if section.kind == RANKING else ORDERS):
             ttk.Radiobutton(row, text=ORDER_TITLES[value] if value != BY_RANK else "place",
                             value=value, variable=order,
                             command=lambda: self._set(at, order=order.get())).pack(
                 side="left", padx=(8, 0))
+        if section.kind == RANKING:
+            self._ranking_until(at, section)
+            self._keep(order)
+            return
         totals = tk.BooleanVar(value=section.totals_only)
         ttk.Checkbutton(self.options, text="Summary (the totals only, without the race days)",
                         variable=totals,

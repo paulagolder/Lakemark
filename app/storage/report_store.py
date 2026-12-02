@@ -8,23 +8,26 @@ folder (Club.reports_folder: RMBC/reports/Weekly_notice.xml, say):
       <summary />
       <racedays />
       <leaders top="3" />
+      <ranking order="rank" until="2026-06-30" />
     </report>
 
-page is portrait or landscape (left out: portrait). The sections are the elements in order; races on <final> is left out to count the
-competition's races counted. The file is named after the report (safe_file_name), but its name
+page is portrait or landscape (left out: portrait). The sections are the elements in order; races
+on <final> is left out to count the competition's races counted, and until on <ranking> (the
+last date whose race days it includes) to include every race day. The file is named after the report (safe_file_name), but its name
 is the one inside it. Deleting a report moves its file to backups/<name>.deleted, so nothing is
 lost; saving keeps the previous version there as <name>.bak.
 """
 
 from __future__ import annotations
 
+import datetime
 import os
 # Files are only read through xml_file.parse_xml, which refuses XML bombs.
 import xml.etree.ElementTree as ET  # nosec B405
 from pathlib import Path
 
 from ..model.competition import safe_file_name
-from ..model.report_definition import (FINAL, FIXED, KINDS, LEADERS, RACE_DAY, TOP,
+from ..model.report_definition import (FINAL, FIXED, KINDS, LEADERS, RANKING, RACE_DAY, TOP,
                                        ReportDefinition, Section)
 from .errors import StorageError
 from .xml_file import keep_deleted, parse_xml, write_xml
@@ -44,6 +47,10 @@ def report_to_xml(definition: ReportDefinition) -> ET.Element:
             attrs = {}
         elif section.kind == LEADERS:
             attrs = {"top": str(section.top)}
+        elif section.kind == RANKING:
+            attrs = {"order": section.order}
+            if section.until is not None:
+                attrs["until"] = section.until.isoformat()
         else:
             attrs = {"order": section.order, "totalsonly": _yes(section.totals_only)}
             if section.kind == FINAL and section.races:
@@ -62,12 +69,14 @@ def report_from_xml(root: ET.Element, name: str = "The report file") -> ReportDe
         try:
             races = el.get("races", "").strip()
             top = el.get("top", "").strip()
+            until = el.get("until", "").strip()
             sections.append(Section(el.tag, names=_bool(el.get("names"), True),
                                     order=el.get("order", "rank").strip(),
                                     totals_only=_bool(el.get("totalsonly"), True),
                                     races=int(races) if races else None,
                                     day=el.get("which", "latest").strip(),
-                                    top=int(top) if top else TOP))
+                                    top=int(top) if top else TOP,
+                                    until=datetime.date.fromisoformat(until) if until else None))
         except ValueError as exc:
             raise StorageError(f"{name}, table {number}: {exc}") from exc
     page = root.get("page", PORTRAIT).strip().lower() or PORTRAIT

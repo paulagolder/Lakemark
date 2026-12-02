@@ -19,16 +19,16 @@ from typing import Callable
 
 from ..model.competition import Competition
 from ..model.race_day import RaceDay
-from ..model.report_definition import (BY_NAME, BY_RANK, BY_SAIL, CURRENT, DATE_LATEST_RACE_DAY,
-                                       DAYS, FINAL, KIND_TITLES, LEADERS, ORDER_TITLES, RACE_DAY,
-                                       SUMMARY, ReportDefinition, Section)
+from ..model.report_definition import (BY_NAME, BY_PLACES, BY_RANK, BY_SAIL, CURRENT, DATE_LATEST_RACE_DAY,
+                                       DAYS, FINAL, KIND_TITLES, LEADERS, ORDER_TITLES, RANKING,
+                                       RACE_DAY, SUMMARY, ReportDefinition, Section)
 from ..model.results import AVERAGE_POINTS, Results, best_of, summary
 from ..model.summary import CompetitionSummary
 from ..model.sail_entry import SailResolver
 from ..model.sail_number import sort_key
 from .report import NOT_A_CLUB_SAILOR, competition_summary
 from .results_table import day_dates, results_note, total_columns, total_values
-from .scoring import current_results, final_results
+from .scoring import competition_results, current_results, final_results
 
 LOGO_PLACE = "[logo]"           # where the logo goes, in the text layout
 
@@ -96,6 +96,11 @@ def build_notice(definition: ReportDefinition, competition: Competition,
             sections.append(race_day_summary_section(summary_of()))
         elif section.kind == LEADERS:
             sections.append(leaders_section(current_results(results(None)), section.top))
+        elif section.kind == RANKING:
+            ranked = results(None) if section.until is None else competition_results(
+                competition.up_to(section.until), resolver)
+            sections.append(ranking_section(current_results(ranked), section.order,
+                                            section.until))
         else:
             races = section.races if section.kind == FINAL else None
             sections.append(results_section(results(races), section))
@@ -167,6 +172,51 @@ def leaders_section(current: Results, top: int) -> NoticeSection:
                                           [True, False, False, False, True, True], rows))
 
 
+def ranking_section(current: Results, order: str = BY_RANK,
+                    until: datetime.date | None = None) -> NoticeSection:
+    """How many times each sailor finished in each place: a narrow column per place, 1 to the
+    last place anyone finished in (a blank for none), with no totals. The rows are in place
+    order on Average Points, or by sail number or name, or by the places themselves (BY_PLACES:
+    the most 1sts first, then of those the most 2nds, and so on; then by sail number). until:
+    the race days were those up to this date (said in the note)."""
+    last = max((p for r in current.competitors for p in r.race_points), default=0)
+
+    def counts(r) -> list[int]:
+        found = [0] * last
+        for points in r.race_points:          # a finish's points are its place
+            found[points - 1] += 1
+        return found
+
+    ranked = list(zip(current.places(), current.competitors))
+    if order == BY_PLACES:
+        ranked.sort(key=lambda pr: ([-n for n in counts(pr[1])], sort_key(pr[1].sail_number)))
+    else:
+        ranked = _ordered(ranked, order)
+    rows = [[r.sail_numbers, r.name] + [str(n) if n else "" for n in counts(r)]
+            for _, r in ranked]
+    note = "How many times each sailor finished in each place."
+    if until is not None:
+        note += f" Race days up to {until.day} {until:%B %Y}."
+    note += {BY_RANK: f" In {AVERAGE_POINTS} order.",
+             BY_PLACES: " The most 1sts first, then of those the most 2nds, and so on."}.get(
+        order, f" In {ORDER_TITLES[order]} order.")
+    return NoticeSection(KIND_TITLES[RANKING], note, empty="No results yet.", cells=TableCells(
+        ["", ""] + ["Finishing place"] * last,
+        ["Sail numbers", "Name"] + [str(place) for place in range(1, last + 1)],
+        [False, False] + [True] * last, rows))
+
+
+def _ordered(ranked: list, order: str) -> list:
+    """(place, CompetitorResult) pairs in place order, or by sail number or name (sailors
+    without a name, unknown sail numbers, last)."""
+    if order == BY_SAIL:
+        return sorted(ranked, key=lambda pr: sort_key(pr[1].sail_number))
+    if order == BY_NAME:
+        return sorted(ranked, key=lambda pr: (not pr[1].name, pr[1].name.casefold(),
+                                              sort_key(pr[1].sail_number)))
+    return ranked
+
+
 def results_section(all_results: Results, section: Section) -> NoticeSection:
     results = current_results(all_results) if section.kind == CURRENT \
         else final_results(all_results)
@@ -186,14 +236,8 @@ def table_cells(results: Results, totals_only: bool = True, order: str = BY_RANK
     groups = ["", "", ""] + ["Race"] * len(dates) + [group for _, _, group in totals]
     headings = ["Place", "Sail numbers", "Name"] + dates + [heading for _, heading, _ in totals]
     numeric = [True, False, False] + [True] * (len(dates) + len(totals))
-    ranked = list(zip(results.places(), results.competitors))
-    if order == BY_SAIL:
-        ranked.sort(key=lambda pr: sort_key(pr[1].sail_number))
-    elif order == BY_NAME:      # sailors without a name (unknown sail numbers) last
-        ranked.sort(key=lambda pr: (not pr[1].name, pr[1].name.casefold(),
-                                    sort_key(pr[1].sail_number)))
     rows = []
-    for place, r in ranked:
+    for place, r in _ordered(list(zip(results.places(), results.competitors)), order):
         days = [] if totals_only else ["" if p is None else str(p) for p in r.day_points]
         values = total_values(r, results.race_count)
         rows.append([str(place), r.sail_numbers, r.name] + days

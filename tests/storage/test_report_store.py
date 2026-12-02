@@ -1,9 +1,11 @@
+import datetime
 import tempfile
 import unittest
 from pathlib import Path
 
 from app.model.report_definition import (BY_NAME, CURRENT, DATE_LATEST_RACE_DAY, DAYS, FINAL,
-                                         LEADERS, RACE_DAY, SUMMARY, ReportDefinition, Section)
+                                         LEADERS, RANKING, RACE_DAY, SUMMARY, ReportDefinition,
+                                         Section)
 from app.storage.errors import StorageError
 from app.storage.report_store import (delete_report, list_reports, load_report, report_path,
                                       save_report)
@@ -46,6 +48,17 @@ class ReportStoreTests(unittest.TestCase):
                          ["Competition Summary", "Race Day Summary", "Leading Sailors (top 5)"])
         plain = self.write("p.xml", '<report name="P"><leaders/></report>')
         self.assertEqual(load_report(plain).sections[0].top, 3)              # to begin with
+
+    def test_ranking(self):
+        places = ReportDefinition("Places", sections=[
+            Section(RANKING), Section(RANKING, order=BY_NAME, until=datetime.date(2026, 6, 30))])
+        path = save_report(places, self.folder)
+        text = path.read_text(encoding="utf-8")
+        self.assertIn('<ranking order="rank" />', text)
+        self.assertIn('<ranking order="name" until="2026-06-30" />', text)
+        self.assertEqual(load_report(path), places)
+        self.assertEqual([s.label for s in places.sections],
+                         ["Ranking", "Ranking (to 30/06/2026), by name"])
 
     def test_landscape(self):
         wide = ReportDefinition("Full season", sections=[Section(CURRENT)], landscape=True)
@@ -111,7 +124,7 @@ class ReportStoreTests(unittest.TestCase):
 
 class SectionTests(unittest.TestCase):
     def test_labels(self):
-        self.assertEqual(Section(RACE_DAY).label, "Race day results (latest, with names)")
+        self.assertEqual(Section(RACE_DAY).label, "Race day results (latest, with tags)")
         self.assertEqual(Section(RACE_DAY, names=False).label, "Race day results (latest)")
         self.assertEqual(Section(CURRENT, totals_only=False).label, "Average Points")
         self.assertEqual(Section(CURRENT).label, "Average Points (Summary)")

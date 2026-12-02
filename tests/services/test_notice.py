@@ -7,9 +7,9 @@ from app.model.competition import Competition
 from app.model.member_list import MemberList
 from app.model.race import Race
 from app.model.race_day import RaceDay
-from app.model.report_definition import (BY_NAME, BY_SAIL, CURRENT, DATE_LATEST_RACE_DAY, DAYS,
-                                         FINAL, LEADERS, RACE_DAY, SUMMARY, ReportDefinition,
-                                         Section)
+from app.model.report_definition import (BY_NAME, BY_PLACES, BY_SAIL, CURRENT,
+                                         DATE_LATEST_RACE_DAY, DAYS, FINAL, LEADERS, RANKING,
+                                         RACE_DAY, SUMMARY, ReportDefinition, Section)
 from app.model.sail_entry import SailResolver
 from app.model.sailor import Sailor
 from app.services.notice import (Notice, build_notice, competition_heading, latest_race_day,
@@ -71,6 +71,29 @@ class BuildNoticeTests(unittest.TestCase):
         section = notice(Section(RACE_DAY), comp=comp).sections[0]
         self.assertIsNone(section.cells)
         self.assertEqual(section.empty, "No race days yet.")
+
+    def test_ranking(self):
+        section = notice(Section(RANKING)).sections[0]
+        self.assertEqual(section.title, "Ranking")
+        self.assertEqual(section.cells.headings, ["Sail numbers", "Name", "1", "2"])  # up to the last place
+        self.assertEqual(section.cells.groups, ["", "", "Finishing place", "Finishing place"])
+        self.assertEqual(section.cells.rows, [["12", "Ann Smith", "2", "1"],      # Average Points order
+                                              ["07", "Bob Jones", "1", "1"],
+                                              ["99", "", "", "1"]])              # none: blank
+        by_places = notice(Section(RANKING, order=BY_PLACES)).sections[0]   # most 1sts, then 2nds
+        self.assertEqual([row[0] for row in by_places.cells.rows], ["12", "07", "99"])
+        self.assertIn("The most 1sts first", by_places.note)
+        with self.assertRaises(ValueError):
+            Section(CURRENT, order=BY_PLACES)                       # the Ranking's own
+        by_name = notice(Section(RANKING, order=BY_NAME)).sections[0]
+        self.assertEqual([row[1] for row in by_name.cells.rows], ["Ann Smith", "Bob Jones", ""])
+        # up to a date: Day 1 (7 November) only
+        first = notice(Section(RANKING, until=datetime.date(2026, 11, 14))).sections[0]
+        self.assertEqual(first.cells.rows, [["07", "Bob Jones", "1", "1"],       # equal: by sail
+                                            ["12", "Ann Smith", "1", "1"]])
+        self.assertIn("Race days up to 14 November 2026.", first.note)
+        empty = notice(Section(RANKING), comp=Competition("X", 2026, ["df65"])).sections[0]
+        self.assertEqual((empty.cells.rows, empty.empty), ([], "No results yet."))
 
     def test_latest_is_the_last_when_none_is_dated(self):
         comp = Competition("X", 2026, ["df65"], race_days=[RaceDay("First"), RaceDay("Second")])

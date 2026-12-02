@@ -219,6 +219,7 @@ landscape pages (landscape for wide tables) and its tables in order, each with i
 | Competition Summary | race days, races, finishes, competitors and how many qualify |
 | Race Day Summary | each race day's races, sailors and finishes |
 | Leading Sailors | the top sailors on Average Points: how many (3 to begin with) |
+| Ranking | how many times each sailor finished in each place (a column per place, no totals); place, sail number or name order, or most 1sts, then most 2nds ...; every race day, or those up to a date |
 
 Each report is a file in the club's `reports` folder (`RMBC/reports/Weekly_notice.xml`), so it
 goes with the club onto a stick or in a club zip. Saving a report under a new name makes a new
