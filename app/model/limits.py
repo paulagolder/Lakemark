@@ -7,11 +7,12 @@ can be changed (in the club's and the competition's details). A club or competit
 they had one goes by the one above it (new_race_day_size).
 """
 
-MAX_RACES = 6        # races (table columns) in one race day
+MAX_RACES = 12       # races (table columns) in one race day
 MAX_PLACES = 15      # finishing places (table rows) in one race
-MAX_RACE_DAYS = 15   # race days in one competition
 DEFAULT_RACES = 4    # races a new race day starts with (the window can add up to MAX_RACES)
 DEFAULT_ROWS = 5     # rows the race day window shows for an empty race day
+SESSION_RACES = 8    # races in a session: adding more, the race day window suggests a new
+                     # session (another race day, the same day); properties.xml can change it
 MIN_YEAR, MAX_YEAR = 1900, 2200
 
 

@@ -12,6 +12,11 @@ SailResolver (the club sailors and classes), the window shows whose boat the cur
 is and marks entries that are unrecognised, ambiguous or repeated in a race; it will not save
 until they are fixed. A sail number that could be more than one sailor's opens a list to choose
 from as the cursor leaves the cell, and is tagged to say which ("12/PAG", "12@").
+
+Add column adds a race, up to MAX_RACES. Past session_races (8, say) it first suggests
+continuing in a new session instead: another race day on the same date, which keeps each race
+day's table small enough to print. The scoring is the same either way, as every race counts
+alike whichever race day it is in.
 """
 
 from __future__ import annotations
@@ -19,9 +24,9 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from ..model.limits import DEFAULT_ROWS, MAX_PLACES, MAX_RACES
+from ..model.limits import DEFAULT_ROWS, MAX_PLACES, MAX_RACES, SESSION_RACES
 from ..model.race import Race, race_name
-from ..model.race_day import RaceDay, dated_name, format_date, is_dated_name, parse_date
+from ..model.race_day import RaceDay, format_date, is_dated_name, parse_date, redated_name
 from ..model.sail_entry import Problem, SailResolver
 from .grid_navigation import next_cell_position, previous_cell_position
 from .sail_chooser import SailChooser
@@ -39,13 +44,15 @@ def _without_trailing_blank_rows(rows: list[list[str]]) -> list[list[str]]:
 
 class RaceDayWindow(tk.Toplevel):
     def __init__(self, parent: tk.Tk | tk.Toplevel, race_day: RaceDay, title: str = "Edit race day",
-                 default_rows: int = DEFAULT_ROWS, resolver: SailResolver | None = None):
+                 default_rows: int = DEFAULT_ROWS, resolver: SailResolver | None = None,
+                 session_races: int = SESSION_RACES):
         super().__init__(parent)
         self._parent = parent
         self.title(title)
         self.resizable(False, False)
         self.transient(parent)
         self.result: RaceDay | None = None
+        self.session_races = session_races
         self.resolver = resolver                    # None: sail numbers are not checked
         self.members = resolver.members if resolver is not None else None
         self.classes = resolver.class_names if resolver is not None else []
@@ -120,7 +127,7 @@ class RaceDayWindow(tk.Toplevel):
             row=0, column=grid_column, padx=4, pady=(0, 6))
 
     def _make_entry(self, grid_row: int, grid_column: int) -> ttk.Entry:
-        entry = ttk.Entry(self.grid_frame, width=14)
+        entry = ttk.Entry(self.grid_frame, width=9)
         entry.grid(row=grid_row, column=grid_column, padx=4, pady=2)
         entry.bind("<FocusIn>", lambda e: self._show_sailor(entry), add="+")
         entry.bind("<KeyRelease>", lambda e: self._show_sailor(entry), add="+")
@@ -139,6 +146,14 @@ class RaceDayWindow(tk.Toplevel):
 
     def add_column(self) -> None:
         if len(self.columns) >= MAX_RACES:
+            return
+        if len(self.columns) >= self.session_races and not messagebox.askyesno(
+                "Add column",
+                f"This race day already has {len(self.columns)} races, as many as a session "
+                "usually holds: a longer table is hard to print.\n\n"
+                "To carry on in a new session, click No, Save this race day, then click New "
+                "for another race day on the same date. The scoring is the same either way.\n\n"
+                "Add another race here anyway?", parent=self):
             return
         name = race_name(len(self.columns) + 1)
         self.columns.append(name)
@@ -209,7 +224,7 @@ class RaceDayWindow(tk.Toplevel):
         except ValueError:
             return                        # not a whole date yet
         if date is not None:
-            self.name_var.set(dated_name(date))
+            self.name_var.set(redated_name(name, date))
 
     def _check_date(self) -> None:
         """Point out that a new race day is dated today, which is wrong when its results are

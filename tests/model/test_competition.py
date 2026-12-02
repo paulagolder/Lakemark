@@ -2,7 +2,7 @@ import datetime
 import unittest
 
 from app.model.competition import Competition, safe_file_name, split_list
-from app.model.limits import DEFAULT_RACES, DEFAULT_ROWS, MAX_RACE_DAYS, new_race_day_size
+from app.model.limits import DEFAULT_RACES, DEFAULT_ROWS, new_race_day_size
 from app.model.race_day import RaceDay, default_races
 
 
@@ -68,15 +68,11 @@ class CompetitionTests(unittest.TestCase):
         self.assertTrue(comp().has_class("df 65"))
         self.assertFalse(comp().has_class("IOM"))
 
-    def test_at_most_15_race_days(self):
+    def test_no_limit_on_race_days(self):
         c = comp()
-        add_days(c, MAX_RACE_DAYS)
-        self.assertTrue(c.is_full)
-        with self.assertRaises(ValueError):
-            c.add_race_day(day("One too many"))
-        self.assertEqual(len(c.race_days), MAX_RACE_DAYS)
-        with self.assertRaises(ValueError):
-            comp(race_days=[day(f"d{i}") for i in range(MAX_RACE_DAYS + 1)])
+        add_days(c, 20)
+        self.assertEqual(len(c.race_days), 20)
+        self.assertEqual(len(comp(race_days=[day(f"d{i}") for i in range(20)]).race_days), 20)
 
     def test_add_returns_the_index(self):
         c = comp()
@@ -94,7 +90,7 @@ class CompetitionTests(unittest.TestCase):
         date = datetime.date(2026, 10, 10)
         self.assertEqual(c.next_race_day_name(date), "Race Day 10-10-2026")
         c.add_race_day(RaceDay(c.next_race_day_name(date), date=date))
-        self.assertEqual(c.next_race_day_name(date), "Race Day 10-10-2026 (2)")
+        self.assertEqual(c.next_race_day_name(date), "Race Day 10-10-2026 session 2")
 
     def test_replace_and_remove(self):
         c = comp()
@@ -121,7 +117,7 @@ class CompetitionTests(unittest.TestCase):
 
     def test_new_race_day_size(self):
         self.assertEqual(comp().size, (None, None))              # the club's
-        for races, rows in ((0, 5), (7, 5), (4, 16), (True, 5)):
+        for races, rows in ((0, 5), (13, 5), (4, 16), (True, 5)):
             with self.assertRaises(ValueError):
                 comp(races=races, rows=rows)
         # the nearest that is set: the competition's, the club's, the settings'

@@ -368,7 +368,7 @@ class ReportDesigner(tk.Toplevel):
             ttk.Label(self.options, text="The latest race day's results, a column for each race."
                       ).pack(anchor="w")
             names = tk.BooleanVar(value=section.names)
-            ttk.Checkbutton(self.options, text="Show the sailors' names", variable=names,
+            ttk.Checkbutton(self.options, text="Show the sailors' tags (12 AS)", variable=names,
                             command=lambda: self._set(at, names=names.get())).pack(anchor="w")
             self._keep(names)
             return

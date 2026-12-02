@@ -25,7 +25,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..model.competition import Competition
-from ..model.limits import MAX_RACE_DAYS
 from ..model.race_day import RaceDay
 from ..storage.race_day_csv import RaceDayFile
 
@@ -61,9 +60,6 @@ def plan_import(file: RaceDayFile, club: str, class_names: list[str],
 
     index = next((i for i, d in enumerate(competition.race_days) if _same_name(d, day)), None)
     if index is None:
-        if competition.is_full:
-            raise ImportRefused(f"This competition already has {MAX_RACE_DAYS} race days, the "
-                                f"most it can have.")
         return ImportPlan(day, None)
 
     ours_day = competition.race_days[index]

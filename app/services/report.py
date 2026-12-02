@@ -12,7 +12,6 @@ from __future__ import annotations
 import datetime
 
 from ..model.competition import Competition
-from ..model.limits import MAX_RACE_DAYS
 from ..model.results import AVERAGE_POINTS, Results, best_of
 from ..model.summary import CompetitionSummary, DaySummary, Leader
 from .scoring import current_results, final_results
@@ -27,7 +26,7 @@ def competition_summary(competition: Competition, results: Results,
     competition's classes by their full names (default: as stored)."""
     summary = CompetitionSummary(competition.title, competition.year,
                                  list(class_names or competition.classes),
-                                 competition.race_count, MAX_RACE_DAYS)
+                                 competition.race_count)
     for d, day in enumerate(competition.race_days):
         finishes = [len(list(race.places())) for race in day.races]
         summary.days.append(DaySummary(
@@ -53,7 +52,7 @@ def summary_text(summary: CompetitionSummary, generated: datetime.datetime | Non
              f"{summary.year} · {', '.join(summary.classes)} · {counted}",
              f"Produced {generated:%d %B %Y %H:%M}",
              "",
-             f"Race days:    {len(summary.days)} (of {summary.max_race_days})",
+             f"Race days:    {len(summary.days)}",
              f"Races sailed: {summary.races_sailed} (of {summary.races} in the tables)",
              f"Finishes:     {summary.finishes}",
              f"Competitors:  {summary.competitors} different sailors"]

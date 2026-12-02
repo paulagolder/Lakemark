@@ -46,7 +46,7 @@ class HtmlExportTests(unittest.TestCase):
         self.assertIn("<h2>Day &lt;1&gt; &middot; DF95</h2>", page)     # text is escaped
         self.assertIn("RMBC &lt;club&gt; &middot; 16 October 2026 19:45", page)
         self.assertIn("<th>Row</th><th>Race A</th><th>Race B</th>", page)
-        self.assertEqual(page.count('<span class="name">Rosie Keel</span>'), 2)
+        self.assertEqual(page.count('<span class="tag" title="Rosie Keel">RK</span>'), 2)
         self.assertIn('<td><span class="sail">99</span></td>', page)   # unknown: no name
         self.assertIn('<tr><td class="row">2</td>', page)
 

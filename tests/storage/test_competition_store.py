@@ -154,7 +154,7 @@ class StorageTests(unittest.TestCase):
         self.assertIn('races="6" rows="12"', self.path.read_text(encoding="utf-8"))
         self.assertEqual(load_competition(self.path).size, (6, 12))
         # left out (before 2.1), or not a number within the limits: the club's
-        self.write('<competition year="2026" name="A" classes="DF95" races="9" rows="x" />')
+        self.write('<competition year="2026" name="A" classes="DF95" races="13" rows="x" />')
         self.assertEqual(load_competition(self.path).size, (None, None))
 
     def test_reads_details(self):
@@ -242,14 +242,13 @@ class StorageTests(unittest.TestCase):
             load_competition(self.write(xml))
         self.assertIn("Race day 1", str(ctx.exception))
 
-    def test_too_many_race_days(self):
+    def test_any_number_of_race_days(self):
         day = '<raceday><race name="A"/></raceday>'
-        xml = f'<competition class="DF95" year="2026">{day * 16}</competition>'
-        with self.assertRaises(StorageError):
-            load_competition(self.write(xml))
+        xml = f'<competition class="DF95" year="2026">{day * 20}</competition>'
+        self.assertEqual(len(load_competition(self.write(xml)).race_days), 20)
 
     def test_too_many_races_or_sails(self):
-        races = '<race/>' * 7
+        races = '<race/>' * 13
         sails = '<race>' + '<sail>1</sail>' * 16 + '</race>'
         for day in (races, sails):
             xml = f'<competition class="DF95" year="2026"><raceday>{day}</raceday></competition>'

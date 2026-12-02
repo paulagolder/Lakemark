@@ -104,25 +104,27 @@ def build_notice(definition: ReportDefinition, competition: Competition,
 
 
 def latest_race_day(competition: Competition) -> RaceDay | None:
-    """The race day with the latest date (of those with one), or else the last in the list."""
+    """The race day with the latest date (of those with one; of several sessions that day, the
+    last in the list), or else the last in the list."""
     days = competition.race_days
-    dated = [day for day in days if day.date]
+    dated = [(day.date, i) for i, day in enumerate(days) if day.date]
     if dated:
-        return max(dated, key=lambda day: day.date)
+        return days[max(dated)[1]]
     return days[-1] if days else None
 
 
 def race_day_section(day: RaceDay | None, section: Section,
                      resolver: SailResolver | None) -> NoticeSection:
     """The race day's table: a column per race sailed (races with no finishers are left out),
-    each place's sail number (and sailor)."""
+    each place's sail number, with the sailor's tag (their initials: "12 AS") if wanted, as full
+    names make the columns too wide for more than a few races."""
     if day is None:
         return NoticeSection("Race day results", empty="No race days yet.")
 
     def cell(value: str) -> str:
         value = value.strip()
         sailor = resolver.sailor(value) if value and section.names and resolver else None
-        return f"{value} {sailor.name}" if sailor and sailor.name else value
+        return f"{sailor.number.strip()} {sailor.tag}" if sailor else value
 
     sailed = [i for i, race in enumerate(day.races) if any(v.strip() for v in race.finishers)]
     rows = [[str(place)] + [cell(row[i]) for i in sailed]
@@ -134,7 +136,7 @@ def race_day_section(day: RaceDay | None, section: Section,
 
 def competition_summary_section(s: CompetitionSummary) -> NoticeSection:
     """The figures of the text report's top part, as a table without headings."""
-    rows = [["Race days", f"{len(s.days)} (of {s.max_race_days})"],
+    rows = [["Race days", str(len(s.days))],
             ["Races sailed", f"{s.races_sailed} (of {s.races} in the tables)"],
             ["Finishes", str(s.finishes)],
             ["Competitors", f"{s.competitors} different sailors"]]

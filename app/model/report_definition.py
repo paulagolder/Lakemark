@@ -7,7 +7,7 @@ A report has a name (what it is chosen by), a title (printed on the page; blank:
 date (the day it is made, or the latest race day's), its pages (portrait, or landscape for wide
 tables) and its sections, printed in order. Each section is one table, with its own options:
 
-    RACE_DAY    the latest race day's results: show the sailors' names or not
+    RACE_DAY    the latest race day's results: show the sailors' tags (initials) or not
     CURRENT     Average Points: in place, sail number or name order; the Summary (totals only)
                 or not
     FINAL       Best of N Races: the same options, and N, the races counted (None: the
@@ -51,7 +51,7 @@ LATEST = "latest"               # the race day a RACE_DAY section shows (the onl
 @dataclass
 class Section:
     kind: str
-    names: bool = True          # RACE_DAY: show each sail number's sailor
+    names: bool = True          # RACE_DAY: show each sail number's sailor's tag
     order: str = BY_RANK        # CURRENT, FINAL: the order of the rows
     totals_only: bool = True    # CURRENT, FINAL: leave out the race days
     races: int | None = None    # FINAL: races counted, in place of the competition's

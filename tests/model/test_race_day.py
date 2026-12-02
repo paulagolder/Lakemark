@@ -9,6 +9,7 @@ from app.model.race_day import (
     default_races,
     format_date,
     is_dated_name,
+    redated_name,
     parse_date,
 )
 
@@ -150,8 +151,12 @@ class DateTests(unittest.TestCase):
             RaceDay(" ")                                                 # no name and no date
 
     def test_is_dated_name(self):
-        for name in ("Race Day 30-12-1978", " Race Day 01-02-2026 (3) "):
+        for name in ("Race Day 30-12-1978", " Race Day 01-02-2026 (3) ",
+                     "Race Day 01-02-2026 session 2"):
             self.assertTrue(is_dated_name(name), name)
+        self.assertEqual(redated_name("Race Day 01-02-2026 session 2", datetime.date(2026, 2, 3)),
+                         "Race Day 03-02-2026 session 2")
+        self.assertEqual(redated_name("", datetime.date(2026, 2, 3)), "Race Day 03-02-2026")
         for name in ("Race day 3", "Race Day 30-12-1978 open", "Spring open", ""):
             self.assertFalse(is_dated_name(name), name)
 

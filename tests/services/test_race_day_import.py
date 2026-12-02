@@ -2,7 +2,6 @@ import datetime
 import unittest
 
 from app.model.competition import Competition
-from app.model.limits import MAX_RACE_DAYS
 from app.model.race_day import RaceDay
 from app.services.race_day_import import ImportRefused, plan_import, source_text
 from app.storage.race_day_csv import RaceDayFile
@@ -44,10 +43,9 @@ class RefusedTests(unittest.TestCase):
     def test_same_club_and_classes_whatever_the_case(self):
         self.assertIsNone(plan(file(race_day(1), club="rmbc", classes=["df95"]), competition()).replace)
 
-    def test_a_full_competition(self):
-        full = competition(*(race_day(1, name=f"Day {n}") for n in range(MAX_RACE_DAYS)))
-        with self.assertRaisesRegex(ImportRefused, "the most it can have"):
-            plan(file(race_day(1)), full)
+    def test_no_limit_on_race_days(self):
+        many = competition(*(race_day(1, name=f"Day {n}") for n in range(20)))
+        self.assertIsNone(plan(file(race_day(1)), many).replace)
 
     def test_already_up_to_date(self):
         with self.assertRaisesRegex(ImportRefused, "already up to date"):

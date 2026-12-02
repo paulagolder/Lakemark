@@ -34,7 +34,6 @@ class CompetitionSummary:
     year: int
     classes: list[str]                          # full names
     race_count: int | None                      # best this many races count; None: all
-    max_race_days: int
     days: list[DaySummary] = field(default_factory=list)
     competitors: int = 0                        # different sailors over the whole competition
     by_class: dict[str, int] = field(default_factory=dict)   # class ("": not a club sailor) -> sailors

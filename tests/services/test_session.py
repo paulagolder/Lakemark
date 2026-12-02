@@ -4,7 +4,6 @@ from pathlib import Path
 from unittest import mock
 
 from app.model.competition import Competition
-from app.model.limits import MAX_RACE_DAYS
 from app.model.race_day import RaceDay
 from app.services.session import CompetitionSession
 from app.storage.competition_store import load_competition
@@ -102,14 +101,10 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(session.competition.classes, ["IOM", "Victoria"])
         self.assertEqual(session.class_names, ["IOM", "Victoria"])
 
-    def test_cannot_exceed_race_day_limit(self):
-        for _ in range(MAX_RACE_DAYS):
+    def test_no_limit_on_race_days(self):
+        for _ in range(20):
             self.session.add_race_day(day(self.session.competition.next_race_day_name(), ["A"], []))
-        before = self.path.read_bytes()
-        with self.assertRaises(ValueError):
-            self.session.add_race_day(day("One too many", ["A"], []))
-        self.assertEqual(len(self.session.competition.race_days), MAX_RACE_DAYS)
-        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(len(CompetitionSession.open(self.path).competition.race_days), 20)
 
 
 if __name__ == "__main__":

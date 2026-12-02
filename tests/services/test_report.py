@@ -60,7 +60,7 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("Vic 65 2026 - competition report", text)
         self.assertIn("2026 · DF65, Victoria · every race counts", text)
         self.assertIn("Produced 17 October 2026 09:30", text)
-        self.assertIn("Race days:    2 (of 15)", text)
+        self.assertIn("Race days:    2", text)
         self.assertIn("Races sailed: 3 (of 4 in the tables)", text)
         self.assertIn("Competitors:  4 different sailors", text)
         self.assertIn("    not a club sailor: 1", text)

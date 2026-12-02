@@ -7,12 +7,15 @@ folder for each club (see model/club.py) and properties.xml, the program's setti
       <default_club>RMBC</default_club>
       <default_rows>5</default_rows>
       <default_columns>4</default_columns>
+      <session_races>8</session_races>
     </properties>
 
 default_club is the club chosen last time, which the program opens with (unless it is started
 with --club); blank, or a club no longer in the data folder: it opens with no club chosen.
 default_rows and default_columns are the size a new club's race days start with (races are
 columns); the club can change it, and each competition in turn (see model/limits.py).
+session_races is how many races a session usually holds: adding more to a race day, the race day
+window suggests continuing in a new session (another race day on the same date).
 Each club's exports go in its own output folder (Club.output_folder).
 
 A portable copy (on a USB stick, say) keeps everything together, the program beside its data:
@@ -51,7 +54,7 @@ import xml.etree.ElementTree as ET  # nosec B405
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..model.limits import DEFAULT_RACES, DEFAULT_ROWS, MAX_PLACES, MAX_RACES
+from ..model.limits import DEFAULT_RACES, DEFAULT_ROWS, MAX_PLACES, MAX_RACES, SESSION_RACES
 from .xml_file import parse_xml
 
 
@@ -135,6 +138,7 @@ class Settings:
     default_club: str = ""                           # the club chosen last; blank: none yet
     default_rows: int = DEFAULT_ROWS
     default_columns: int = DEFAULT_RACES             # races in a new race day
+    session_races: int = SESSION_RACES               # more: suggest a new session
 
     @property
     def size(self) -> tuple[int, int]:
@@ -200,6 +204,7 @@ def settings_from_xml(root: ET.Element, data_dir: Path) -> Settings:
         default_club=(root.findtext("default_club") or "").strip(),
         default_rows=_number(root, "default_rows", DEFAULT_ROWS, MAX_PLACES),
         default_columns=_number(root, "default_columns", DEFAULT_RACES, MAX_RACES),
+        session_races=_number(root, "session_races", SESSION_RACES, MAX_RACES),
     )
 
 
@@ -208,6 +213,7 @@ def settings_to_xml(settings: Settings) -> ET.Element:
     ET.SubElement(root, "default_club").text = settings.default_club
     ET.SubElement(root, "default_rows").text = str(settings.default_rows)
     ET.SubElement(root, "default_columns").text = str(settings.default_columns)
+    ET.SubElement(root, "session_races").text = str(settings.session_races)
     return root
 
 

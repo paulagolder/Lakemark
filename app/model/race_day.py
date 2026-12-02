@@ -54,9 +54,20 @@ def dated_name(date: datetime.date) -> str:
     return f"Race Day {date:%d-%m-%Y}"
 
 
+_DATED_NAME = re.compile(r"Race Day \d\d-\d\d-\d{4}(?P<session>( session \d+| \(\d+\))?)")
+
+
 def is_dated_name(name: str) -> bool:
-    """Whether a name is one made from a date ('Race Day 30-12-1978', perhaps with ' (2)')."""
-    return re.fullmatch(r"Race Day \d\d-\d\d-\d{4}( \(\d+\))?", name.strip()) is not None
+    """Whether a name is one made from a date ('Race Day 30-12-1978', perhaps a later session's,
+    'Race Day 30-12-1978 session 2', or before 2.1 'Race Day 30-12-1978 (2)')."""
+    return _DATED_NAME.fullmatch(name.strip()) is not None
+
+
+def redated_name(name: str, date: datetime.date) -> str:
+    """A name made from a date, made from another date, keeping its session: 'Race Day
+    30-12-1978 session 2' -> 'Race Day 31-12-1978 session 2'."""
+    match = _DATED_NAME.fullmatch(name.strip())
+    return dated_name(date) + (match["session"] if match else "")
 
 
 @dataclass

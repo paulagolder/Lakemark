@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from app.model.limits import DEFAULT_RACES, DEFAULT_ROWS, MAX_RACES
+from app.model.limits import DEFAULT_RACES, DEFAULT_ROWS, MAX_RACES, SESSION_RACES
 from app.storage.settings_store import (
     DATA_DIR,
     OLD_SYSTEM_FOLDER,
@@ -64,6 +64,13 @@ class SettingsTests(unittest.TestCase):
         settings = load_settings(self.dir)
         self.assertEqual((settings.default_club, settings.default_rows, settings.default_columns),
                          ("", DEFAULT_ROWS, MAX_RACES))
+
+    def test_session_races(self):
+        self.assertEqual(load_settings(self.dir).session_races, SESSION_RACES)   # made: 8
+        self.assertIn("<session_races>8</session_races>",
+                      (self.dir / "properties.xml").read_text(encoding="utf-8"))
+        self.write("<properties><session_races>6</session_races></properties>")
+        self.assertEqual(load_settings(self.dir).session_races, 6)
 
     def test_no_output_folder_any_more(self):
         self.write("<properties><output_folder>results</output_folder></properties>")

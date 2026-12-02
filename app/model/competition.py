@@ -1,4 +1,4 @@
-"""competition.py - a competition: its details, and up to MAX_RACE_DAYS race days.
+"""competition.py - a competition: its details, and its race days (as many as it has).
 
     name        gives the file name ("DF65 2026" -> DF65_2026.cxml), and is the title unless
                 there is a full name
@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass, field
 
 from .boat_class import class_key
-from .limits import MAX_RACE_DAYS, MAX_YEAR, MIN_YEAR, size_problem
+from .limits import MAX_YEAR, MIN_YEAR, size_problem
 from .race_day import RaceDay, dated_name
 
 
@@ -61,8 +61,6 @@ class Competition:
                                             or self.race_count < 1):
             raise ValueError("The number of races counted must be a whole number of at least 1.")
         self.directory = safe_file_name((self.directory or "").strip() or self.name, "competition")
-        if len(self.race_days) > MAX_RACE_DAYS:
-            raise ValueError(f"A competition can have at most {MAX_RACE_DAYS} race days.")
         problem = size_problem(self.races, self.rows)
         if problem:
             raise ValueError(problem)
@@ -77,22 +75,19 @@ class Competition:
         one, or else its name."""
         return self.full_name or self.name
 
-    @property
-    def is_full(self) -> bool:
-        return len(self.race_days) >= MAX_RACE_DAYS
-
     def has_class(self, boat_class: str) -> bool:
         return class_key(boat_class) in {class_key(c) for c in self.classes}
 
     def next_race_day_name(self, date: datetime.date | None = None) -> str:
         """A default name that no existing race day is using: 'Race Day 30-12-1978' for a date
-        ('Race Day 30-12-1978 (2)' if that is taken), or else 'Race day 3'."""
+        ('Race Day 30-12-1978 session 2' if that is taken: a second session that day), or else
+        'Race day 3'."""
         taken = {d.name for d in self.race_days}
         if date is not None:
             name, n = dated_name(date), 2
             candidate = name
             while candidate in taken:
-                candidate, n = f"{name} ({n})", n + 1
+                candidate, n = f"{name} session {n}", n + 1
             return candidate
         n = len(self.race_days) + 1
         while f"Race day {n}" in taken:
@@ -100,9 +95,7 @@ class Competition:
         return f"Race day {n}"
 
     def add_race_day(self, day: RaceDay) -> int:
-        """Add a race day at the end and return its index. Raises ValueError if it does not fit."""
-        if self.is_full:
-            raise ValueError(f"A competition can have at most {MAX_RACE_DAYS} race days.")
+        """Add a race day at the end and return its index."""
         self.race_days.append(day)
         return len(self.race_days) - 1
 

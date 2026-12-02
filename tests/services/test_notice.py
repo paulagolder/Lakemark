@@ -59,7 +59,7 @@ class BuildNoticeTests(unittest.TestCase):
         section = notice(Section(RACE_DAY)).sections[0]
         self.assertEqual(section.title, "Day 2 (21/11/2026)")              # the latest
         self.assertEqual(section.cells.headings, ["Place", "A"])           # B: not sailed
-        self.assertEqual(section.cells.rows, [["1", "12 Ann Smith"],
+        self.assertEqual(section.cells.rows, [["1", "12 AS"],
                                               ["2", "99"]])              # 99: no such sailor
 
     def test_race_day_without_names(self):
@@ -75,6 +75,13 @@ class BuildNoticeTests(unittest.TestCase):
     def test_latest_is_the_last_when_none_is_dated(self):
         comp = Competition("X", 2026, ["df65"], race_days=[RaceDay("First"), RaceDay("Second")])
         self.assertEqual(latest_race_day(comp).name, "Second")
+
+    def test_latest_of_two_sessions_on_one_day_is_the_later(self):
+        day = datetime.date(2026, 6, 1)
+        comp = Competition("X", 2026, ["df65"], race_days=[
+            RaceDay("Morning", date=day), RaceDay("Afternoon", date=day),
+            RaceDay("Earlier", date=datetime.date(2026, 5, 1))])
+        self.assertEqual(latest_race_day(comp).name, "Afternoon")
 
     def test_results_in_name_order_keep_their_places(self):
         abe = Sailor("   07", "DF65", "Abe", "Jones")
@@ -103,7 +110,7 @@ class BuildNoticeTests(unittest.TestCase):
         self.assertEqual(section.title, "Competition Summary")
         self.assertEqual(section.cells.headings, ["", ""])                # no heading row
         self.assertEqual(section.cells.rows, [
-            ["Race days", "2 (of 15)"], ["Races sailed", "3 (of 4 in the tables)"],
+            ["Race days", "2"], ["Races sailed", "3 (of 4 in the tables)"],
             ["Finishes", "6"], ["Competitors", "3 different sailors"],
             ["    DF65", "2"], ["    not a club sailor", "1"],
             ["Qualified", "2 with 2 races or more (in Best of 2 Races)"]])
@@ -158,7 +165,7 @@ class NoticeTextTests(unittest.TestCase):
         self.assertEqual(lines[:3], ["[logo]  Chasewater Model Boat Club", "DF65 2026",
                                      "Results - 1 December 2026"])
         self.assertIn("Place  A", lines)
-        self.assertIn("    1  12 Ann Smith", lines)
+        self.assertIn("    1  12 AS", lines)
         self.assertIn("Best of 3 Races (Summary)", lines)
 
     def test_no_tables(self):

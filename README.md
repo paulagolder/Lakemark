@@ -9,10 +9,10 @@ This README is for working on the program itself.
   at a time. Each club has its own folder of sailors, boat classes, competitions, title and logo,
   so one race manager can look after several clubs, and another club can start using it.
 - A **competition** has a name, a year and one or more boat classes, and lives in one XML file in
-  its club's folder. It holds up to **15 race days**.
+  its club's folder. It holds as many race days as it needs.
 - A **race day** has a date (typed as day/month/year, today's for a new one) and a name, which by
   default is made from the date ("Race Day 30-12-1978") and follows it until you change it. It is a
-  small table: up to **6 races (columns, Race A, Race B ...) and 15 rows**.
+  small table: up to **12 races (columns, Race A, Race B ...) and 15 rows**; past 8 races (`session_races` in `properties.xml`) it suggests a new session, another race day on the same date.
 - A competition's classes are typed as a list separated by commas ("DF65, Victoria"); each must be
   one of the club's classes (`RMBCClasses.xml`, say), typed by its key or full name in any case. They are
   stored as class ids without repeats (`classes="df65,victoria"`).
@@ -213,7 +213,7 @@ landscape pages (landscape for wide tables) and its tables in order, each with i
 
 | Table | Options |
 |---|---|
-| Race day results | the latest race day; the sailors' names or not |
+| Race day results | the latest race day; the sailors' tags (initials, "12 AS") or not |
 | Average Points | place, sail number or name order; the Summary (totals only) or with the race days |
 | Best of N Races | the same, and N: the competition's races counted, or a number given |
 | Competition Summary | race days, races, finishes, competitors and how many qualify |
@@ -228,7 +228,7 @@ saved. Making the PDF needs fpdf2 (`requirements.txt`).
 
 ## Web pages of the results
 
-In a competition's window, **Export HTML** under the selected race day writes its table as a web page, with each sailor's name under
+In a competition's window, **Export HTML** under the selected race day writes its table as a web page, with each sailor's tag (their initials) beside
 their sail number. It goes in the club's `output` folder, in the competition's HTML folder
 (`directory`), for example `~/Documents/LakeMark/RMBC/output/Victoria2026/Race_day_1.html`. Exporting
 the same race day again replaces its page.

@@ -12,7 +12,8 @@ and finds the sailor each entry means. logo is the club's logo file (Club.logo; 
 
 Each page is a single file (styles and club logo included), so it can be emailed, put on a
 website or printed as it is. On a race day's page each sail number is shown with its sailor's
-name when known. Exporting the same race day (or the results) again replaces its page.
+tag (their initials) when known, the full name showing when the pointer is over it; the results
+pages have room for full names. Exporting the same race day (or the results) again replaces its page.
 """
 
 from __future__ import annotations
@@ -47,7 +48,7 @@ td.heats { color: #777; }
 td.points { text-align: center; font-weight: bold; }
 p.note { margin: 0 0 0.8em; color: #555; }
 .sail { font-weight: bold; }
-.name { display: block; font-size: 0.85em; color: #555; }
+.tag { font-size: 0.85em; color: #555; }
 footer { margin-top: 1.2em; font-size: 0.8em; color: #777; }
 @media print { body { margin: 0; } th { background: #ddd; color: #000; } }
 """
@@ -81,8 +82,10 @@ def _cell(value: str, resolver: SailResolver | None) -> str:
     if not value:
         return "<td></td>"
     sailor = resolver.sailor(value) if resolver is not None else None
-    name = f'<span class="name">{html.escape(sailor.name)}</span>' if sailor else ""
-    return f'<td><span class="sail">{html.escape(value)}</span>{name}</td>'
+    if sailor is None:
+        return f'<td><span class="sail">{html.escape(value)}</span></td>'
+    return (f'<td><span class="sail">{html.escape(sailor.number.strip())}</span> '
+            f'<span class="tag" title="{html.escape(sailor.name)}">{html.escape(sailor.tag)}</span></td>')
 
 
 def race_day_html(race_day: RaceDay, *, club_title: str, competition_title: str,

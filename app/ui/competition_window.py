@@ -26,7 +26,7 @@ from typing import Callable
 
 from ..model.club import Club
 from ..model.competition import safe_file_name
-from ..model.limits import MAX_RACE_DAYS, new_race_day_size
+from ..model.limits import new_race_day_size
 from ..model.member_list import MemberList
 from ..model.race_day import RaceDay, default_races
 from ..model.report_definition import ReportDefinition
@@ -51,6 +51,8 @@ from .report_designer import ReportDesigner
 from .report_window import ReportWindow
 from .results_window import ResultsWindow
 
+
+LIST_HEIGHT = 15                # race days the list shows; more scroll
 
 # The folder Import CSV last picked a file from, for every competition window until the program
 # closes; None: none yet, so it starts in Downloads.
@@ -134,9 +136,14 @@ class CompetitionWindow(tk.Toplevel):
         # Left: the list of race days
         self.days_frame = ttk.LabelFrame(body, text="List", padding=8)
         self.days_frame.pack(side="left", fill="y")
-        self.listbox = tk.Listbox(self.days_frame, height=MAX_RACE_DAYS, width=32,
+        list_frame = ttk.Frame(self.days_frame)
+        list_frame.pack(fill="y", expand=True)
+        self.listbox = tk.Listbox(list_frame, height=LIST_HEIGHT, width=32,
                                   exportselection=False, activestyle="none")
-        self.listbox.pack(fill="y", expand=True)
+        list_scrollbar = ttk.Scrollbar(list_frame, orient="vertical", command=self.listbox.yview)
+        self.listbox.configure(yscrollcommand=list_scrollbar.set)
+        list_scrollbar.pack(side="right", fill="y")
+        self.listbox.pack(side="left", fill="y", expand=True)
         self.listbox.bind("<<ListboxSelect>>", lambda e: self._selection_changed())
         self.listbox.bind("<Button-1>", self._click)
         self.listbox.bind("<Double-Button-1>", self._double_click)
@@ -213,7 +220,7 @@ class CompetitionWindow(tk.Toplevel):
         counted = (f"best {competition.race_count} races count" if competition.race_count
                    else "every race counts")
         self.info_var.set(f"{', '.join(session.class_names)} · {counted}")
-        self.days_frame.configure(text=f"{len(days)} of {MAX_RACE_DAYS}")
+        self.days_frame.configure(text=f"{len(days)} race day{'' if len(days) == 1 else 's'}")
         for day in days:
             self.listbox.insert(tk.END, day.label)
         if days and select is not None:
@@ -227,7 +234,6 @@ class CompetitionWindow(tk.Toplevel):
         self._show_preview()
         session = self.session
         index = self._selected_index()
-        self.new_button.state(["disabled" if session.competition.is_full else "!disabled"])
         self.results_button.state(["!disabled" if session.competition.race_days else "disabled"])
         count = session.competition.race_count
         self.results_menu.entryconfigure(
@@ -249,7 +255,6 @@ class CompetitionWindow(tk.Toplevel):
 
     def _show_day_buttons(self, selected: bool) -> None:
         """Edit and Delete for the selected race day; Import CSV, in their place, with none."""
-        self.import_button.state(["disabled" if self.session.competition.is_full else "!disabled"])
         shown, hidden = (([self.edit_button, self.delete_button], [self.import_button]) if selected
                          else ([self.import_button], [self.edit_button, self.delete_button]))
         for button in hidden:
@@ -303,10 +308,6 @@ class CompetitionWindow(tk.Toplevel):
             return
         session = self.session
         competition = session.competition
-        if competition.is_full:
-            messagebox.showinfo("Race days", f"A competition can have at most {MAX_RACE_DAYS} race days.",
-                                parent=self)
-            return
         members = self._load_members()
         if members is None:
             return
@@ -314,7 +315,7 @@ class CompetitionWindow(tk.Toplevel):
         races, rows = self._race_day_size()
         draft = RaceDay(competition.next_race_day_name(today), default_races(races), today)
         day = RaceDayWindow(self, draft, title=f"{competition.title} - new race day",
-                            default_rows=rows,
+                            default_rows=rows, session_races=self.settings.session_races,
                             resolver=self.session.resolver(members)).show(check_date=True)
         if day is None:
             return
@@ -356,6 +357,7 @@ class CompetitionWindow(tk.Toplevel):
                             title=f"{session.competition.title} - imported race day, {action} "
                                   f"(from {source_text(file)})",
                             default_rows=self._race_day_size()[1],
+                            session_races=self.settings.session_races,
                             resolver=self.session.resolver(members)).show()
         if day is None:
             return
@@ -379,6 +381,7 @@ class CompetitionWindow(tk.Toplevel):
             day = session.competition.race_days[index]
             edited = RaceDayWindow(self, day, title=f"{session.competition.title} - {day.name}",
                                    default_rows=self._race_day_size()[1],
+                                   session_races=self.settings.session_races,
                                    resolver=self.session.resolver(members)).show()
             if edited is not None:
                 try:
